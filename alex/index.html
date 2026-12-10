@@ -50,6 +50,22 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 dialog form{padding:18px}
 .x{float:right;background:none;border:0;font-size:24px;color:var(--suave);cursor:pointer}
 .oculto{display:none}
+nav button{font-size:12px}
+.selector{display:flex;gap:6px;margin-top:10px}.selector button{flex:1;padding:9px 6px;font-size:15px}
+.grupo{margin-top:14px;padding-top:10px;border-top:2px solid var(--linea)}
+.grupo:first-of-type{margin-top:4px;border-top:0}
+.grupo-cab{display:flex;justify-content:space-between;align-items:center;font-weight:700}
+.grupo-cab .pct{font-weight:400;color:var(--suave);font-size:14px}
+.tarta{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:18px}
+.tarta svg{width:190px;height:190px;flex:0 0 auto}
+.leyenda{flex:1;min-width:200px}
+.punto{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:8px;vertical-align:-1px}
+.meses{display:flex;align-items:flex-end;gap:8px;height:170px;margin-top:8px}
+.mes{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%}
+.mes .pareja{display:flex;align-items:flex-end;gap:3px;height:140px;width:100%;justify-content:center}
+.mes .pareja i{display:block;width:40%;max-width:22px;border-radius:4px 4px 0 0;min-height:2px}
+.mes small{font-size:12px;color:var(--suave);margin-top:4px}
+i.ing{background:var(--verde)}i.gas{background:var(--rojo)}
 </style>
 </head>
 <body>
@@ -59,6 +75,7 @@ dialog form{padding:18px}
 <nav>
   <button data-v="inicio" class="on"><b>⌂</b>Inicio</button>
   <button data-v="movs"><b>☰</b>Movimientos</button>
+  <button data-v="graficos"><b>▦</b>Gráficos</button>
   <button data-v="limites"><b>◔</b>Límites</button>
   <button data-v="metas"><b>★</b>Metas</button>
   <button data-v="ajustes"><b>⚙</b>Ajustes</button>
@@ -98,7 +115,7 @@ document.getElementById("hoy").textContent = new Date().toLocaleDateString("es-E
 function pintar(){
   document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.v===vista));
   document.getElementById("nuevo").classList.toggle("oculto", vista==="ajustes");
-  ({inicio,movs,limites,metas,ajustes})[vista]();
+  ({inicio,movs,graficos,limites,metas,ajustes})[vista]();
   window.scrollTo(0,0);
 }
 
@@ -116,6 +133,7 @@ function inicio(){
    <div class="fila"><span>Me ha entrado</span><span class="mas">${eur(ent)}</span></div>
    <div class="fila"><span>He gastado</span><span class="menos">${eur(sal)}</span></div>
    <div class="fila"><span>Me queda del mes</span><b>${eur(ent-sal)}</b></div></div>
+  <div class="tarjeta"><h2>En qué se me va el dinero este mes</h2>${tartaGastos(ym)}${sal?`<button class="btn claro ancho" onclick="vistaMovs='cat';filtroMes='${ym}';ir('movs')">Ver los gastos por categorías</button>`:""}</div>
   ${alertas?`<div class="tarjeta"><h2>Cuidado con estos límites</h2>${alertas}</div>`:""}
   <div class="tarjeta"><h2>Lo último</h2>${listaMovs(D.movs.slice().sort(ordenar).slice(0,5))}</div>`;
 }
@@ -125,11 +143,45 @@ function listaMovs(arr){
   return arr.map(m=>{const c=D.cuentas.find(x=>x.id===m.cuenta);return `<div class="fila" onclick="editar('${m.id}')" style="cursor:pointer"><div><div>${esc(m.concepto||m.categoria)}</div><div class="suave">${esc(m.categoria)} · ${esc(c?c.nombre:"")} · ${fmtF(m.fecha)}</div></div><span class="${m.tipo==="ingreso"?"mas":"menos"}">${m.tipo==="ingreso"?"+":"−"}${eur(m.importe)}</span></div>`}).join("");
 }
 
+const COLORES=["#1f6f5c","#d9822b","#3b7dd8","#b3261e","#8e44ad","#c9a227","#16a085","#e05d8f","#6d7b74","#7b5e3b","#2e4057","#a3b18a"];
+const listaMeses=()=>[...new Set([mesDe(hoyISO()),...D.movs.map(m=>mesDe(m.fecha))])].sort().reverse();
+const selMes=fn=>`<label>Mes</label><select onchange="filtroMes=this.value;${fn}()">${listaMeses().map(m=>`<option value="${m}" ${m===filtroMes?"selected":""}>${nombreMes(m)}</option>`).join("")}</select>`;
+function porCategoria(ym,tipo){
+  const t={}; delMes(ym).filter(m=>m.tipo===tipo).forEach(m=>{t[m.categoria]=(t[m.categoria]||0)+m.importe;});
+  return Object.entries(t).map(([c,v])=>({c,v})).sort((a,b)=>b.v-a.v);
+}
+function tartaGastos(ym){
+  const cats=porCategoria(ym,"gasto"), total=cats.reduce((s,x)=>s+x.v,0);
+  if(!total) return `<div class="vacio">Este mes todavía no has apuntado gastos.</div>`;
+  const R=96, P=a=>[(100+R*Math.sin(a)).toFixed(2),(100-R*Math.cos(a)).toFixed(2)]; let ang=0;
+  const trozos=cats.length===1?`<circle cx="100" cy="100" r="${R}" fill="${COLORES[0]}"/>`:cats.map((x,i)=>{const a0=ang, a1=ang+x.v/total*2*Math.PI; ang=a1; const [x0,y0]=P(a0),[x1,y1]=P(a1); return `<path d="M100 100 L${x0} ${y0} A${R} ${R} 0 ${a1-a0>Math.PI?1:0} 1 ${x1} ${y1} Z" fill="${COLORES[i%COLORES.length]}" stroke="var(--panel)" stroke-width="1.5"/>`;}).join("");
+  return `<div class="tarta"><svg viewBox="0 0 200 200" role="img" aria-label="Gasto por categorías">${trozos}</svg>
+   <div class="leyenda"><div class="fila"><b>Gastado este mes</b><b class="menos">${eur(total)}</b></div>${cats.map((x,i)=>`<div class="fila"><span><span class="punto" style="background:${COLORES[i%COLORES.length]}"></span>${esc(x.c)}</span><span>${eur(x.v)} <span class="suave">${Math.round(x.v/total*100)}%</span></span></div>`).join("")}</div></div>`;
+}
+let vistaMovs="fecha";
 function movs(){
-  const meses=[...new Set([mesDe(hoyISO()),...D.movs.map(m=>mesDe(m.fecha))])].sort().reverse();
   const arr=delMes(filtroMes).sort(ordenar);
-  V.innerHTML=`<div class="tarjeta"><label>Mes</label><select onchange="filtroMes=this.value;movs()">${meses.map(m=>`<option value="${m}" ${m===filtroMes?"selected":""}>${nombreMes(m)}</option>`).join("")}</select></div>
-  <div class="tarjeta"><h2>Movimientos</h2><p class="suave" style="margin:0 0 6px">Pulsa uno para cambiarlo o borrarlo.</p>${listaMovs(arr)}</div>`;
+  let cuerpo;
+  if(vistaMovs==="cat" && arr.length){
+    const grupos=t=>porCategoria(filtroMes,t).map(x=>`<div class="grupo"><div class="grupo-cab"><span>${esc(x.c)}</span><span class="${t==="ingreso"?"mas":"menos"}">${t==="ingreso"?"+":"−"}${eur(x.v)}</span></div>${listaMovs(arr.filter(m=>m.tipo===t&&m.categoria===x.c))}</div>`).join("");
+    const g=grupos("gasto"), i=grupos("ingreso");
+    cuerpo=(g?`<h2>Gastos por categoría</h2>${g}`:"")+(i?`<h2 style="margin-top:22px">Ingresos por categoría</h2>${i}`:"");
+  } else cuerpo=`<h2>Movimientos</h2>${listaMovs(arr)}`;
+  V.innerHTML=`<div class="tarjeta">${selMes("movs")}
+   <div class="selector"><button class="btn${vistaMovs==="fecha"?"":" claro"}" onclick="vistaMovs='fecha';movs()">Por fecha</button><button class="btn${vistaMovs==="cat"?"":" claro"}" onclick="vistaMovs='cat';movs()">Por categorías</button></div></div>
+  <div class="tarjeta"><p class="suave" style="margin:0 0 6px">Pulsa uno para cambiarlo o borrarlo.</p>${cuerpo}</div>`;
+}
+
+function graficos(){
+  const ult=[]; const d=new Date(); for(let k=5;k>=0;k--){ const x=new Date(d.getFullYear(),d.getMonth()-k,1); ult.push(x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0")); }
+  const datos=ult.map(ym=>{const m=delMes(ym);return {ym,ent:m.filter(x=>x.tipo==="ingreso").reduce((s,x)=>s+x.importe,0),gas:m.filter(x=>x.tipo==="gasto").reduce((s,x)=>s+x.importe,0)}});
+  const max=Math.max(1,...datos.map(x=>Math.max(x.ent,x.gas)));
+  const corto=ym=>new Date(ym.slice(0,4),+ym.slice(5)-1,1).toLocaleDateString("es-ES",{month:"short"}).replace(".","");
+  V.innerHTML=`<div class="tarjeta">${selMes("graficos")}</div>
+  <div class="tarjeta"><h2>Gastos por categoría · ${nombreMes(filtroMes)}</h2>${tartaGastos(filtroMes)}</div>
+  <div class="tarjeta"><h2>Últimos 6 meses</h2><div class="suave"><span class="punto" style="background:var(--verde)"></span>Me entra &nbsp; <span class="punto" style="background:var(--rojo)"></span>Gasto</div>
+   <div class="meses">${datos.map(x=>`<div class="mes" title="${nombreMes(x.ym)}: entra ${eur(x.ent)}, gasto ${eur(x.gas)}"><div class="pareja"><i class="ing" style="height:${x.ent/max*100}%"></i><i class="gas" style="height:${x.gas/max*100}%"></i></div><small>${corto(x.ym)}</small></div>`).join("")}</div>
+   ${datos.slice().reverse().map(x=>`<div class="fila"><span>${nombreMes(x.ym)}</span><span><span class="mas">+${eur(x.ent)}</span> · <span class="menos">−${eur(x.gas)}</span></span></div>`).join("")}</div>`;
 }
 
 function limites(){
