@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cuentas de Jose</title>
+<meta name="theme-color" content="#1f6f5c">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icono-192.png">
+<link rel="apple-touch-icon" href="icono-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Cuentas Jose">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<style>
+:root{--fondo:#f4f6f5;--panel:#fff;--texto:#1b2420;--suave:#5f6d67;--linea:#dfe5e2;--verde:#1f6f5c;--verde2:#e3f1ec;--rojo:#b3261e;--rojo2:#fbe9e7;--ambar:#9a6700}
+@media (prefers-color-scheme:dark){:root{--fondo:#111614;--panel:#1a211e;--texto:#e8eeeb;--suave:#9aa8a2;--linea:#2c3632;--verde:#5cc4a4;--verde2:#1d3a31;--rojo:#ff8a80;--rojo2:#3a1f1d;--ambar:#e0b040}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--fondo);color:var(--texto);font:17px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;background:var(--verde);color:#fff;padding:calc(12px + env(safe-area-inset-top)) 16px 12px}
+header h1{margin:0;font-size:20px}
+header small{opacity:.85}
+main{max-width:720px;margin:0 auto;padding:16px 16px 110px}
+nav{position:fixed;bottom:0;left:0;right:0;z-index:5;display:flex;background:var(--panel);border-top:1px solid var(--linea);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;background:none;color:var(--suave);padding:10px 2px;font-size:13px;cursor:pointer}
+nav button b{display:block;font-size:22px;line-height:1.1}
+nav button.on{color:var(--verde);font-weight:700}
+.tarjeta{background:var(--panel);border:1px solid var(--linea);border-radius:14px;padding:16px;margin-bottom:14px}
+.tarjeta h2{margin:0 0 10px;font-size:18px}
+.grande{font-size:34px;font-weight:700;letter-spacing:-.5px}
+.fila{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--linea)}
+.fila:first-of-type{border-top:0}
+.suave{color:var(--suave);font-size:14px}
+.mas{color:var(--verde);font-weight:700}.menos{color:var(--rojo);font-weight:700}
+label{display:block;font-size:14px;color:var(--suave);margin:10px 0 4px}
+input,select{width:100%;font:inherit;padding:11px 12px;border:1px solid var(--linea);border-radius:10px;background:var(--fondo);color:var(--texto)}
+.btn{display:inline-block;border:0;border-radius:10px;padding:12px 16px;font:inherit;font-weight:600;cursor:pointer;background:var(--verde);color:#fff}
+.btn.claro{background:var(--verde2);color:var(--verde)}
+.btn.rojo{background:var(--rojo2);color:var(--rojo)}
+.btn.ancho{width:100%;margin-top:14px}
+.tipo{display:flex;gap:8px}.tipo button{flex:1}
+.barra{height:10px;border-radius:6px;background:var(--linea);overflow:hidden;margin-top:6px}
+.barra i{display:block;height:100%;background:var(--verde)}
+.barra.pasa i{background:var(--rojo)}.barra.cerca i{background:var(--ambar)}
+.flotante{position:fixed;right:18px;bottom:calc(78px + env(safe-area-inset-bottom));z-index:6;width:60px;height:60px;border-radius:50%;border:0;background:var(--verde);color:#fff;font-size:32px;box-shadow:0 4px 14px rgba(0,0,0,.25);cursor:pointer}
+.vacio{text-align:center;color:var(--suave);padding:24px 8px}
+.aviso{background:var(--verde2);color:var(--texto);border-radius:10px;padding:12px;font-size:15px}
+dialog{border:0;border-radius:16px;padding:0;width:min(520px,94vw);background:var(--panel);color:var(--texto)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog form{padding:18px}
+.x{float:right;background:none;border:0;font-size:24px;color:var(--suave);cursor:pointer}
+.oculto{display:none}
+</style>
+</head>
+<body>
+<header><h1>Cuentas de Jose</h1><small id="hoy"></small></header>
+<main id="vista"></main>
+<button class="flotante" id="nuevo" aria-label="Apuntar">+</button>
+<nav>
+  <button data-v="inicio" class="on"><b>⌂</b>Inicio</button>
+  <button data-v="movs"><b>☰</b>Movimientos</button>
+  <button data-v="limites"><b>◔</b>Límites</button>
+  <button data-v="metas"><b>★</b>Metas</button>
+  <button data-v="ajustes"><b>⚙</b>Ajustes</button>
+</nav>
+
+<dialog id="dlg"><form method="dialog" id="frm"></form></dialog>
+
+<script>
+const CLAVE = "cuentas-jose-v1";
+const eur = n => (Math.round(n*100)/100).toLocaleString("es-ES",{style:"currency",currency:"EUR"});
+const hoyISO = () => new Date().toISOString().slice(0,10);
+const mesDe = f => f.slice(0,7);
+const fmtF = f => { const [a,m,d]=f.split("-"); return `${d}/${m}/${a}`; };
+const nombreMes = ym => { const [a,m]=ym.split("-"); return new Date(a,m-1,1).toLocaleDateString("es-ES",{month:"long",year:"numeric"}); };
+const uid = () => Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const esc = s => String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+const INICIAL = {
+  cuentas:[{id:"c1",nombre:"Banco",inicial:0},{id:"c2",nombre:"Efectivo",inicial:0}],
+  categorias:{gasto:["Comida","Casa","Transporte","Ocio","Ropa","Salud","Suscripciones","Regalos","Otros"],ingreso:["Nómina","Extra","Regalo","Otros"]},
+  movs:[], limites:{}, metas:[], ultimaCopia:null
+};
+let D;
+function cargar(){ try{ D = JSON.parse(localStorage.getItem(CLAVE)) || null; }catch(e){ D=null; } if(!D) D = JSON.parse(JSON.stringify(INICIAL)); }
+function guardar(){ try{ localStorage.setItem(CLAVE, JSON.stringify(D)); }catch(e){ alert("No se ha podido guardar en este aparato. Haz una copia de seguridad en Ajustes."); } }
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+
+const saldoCuenta = id => { const c=D.cuentas.find(x=>x.id===id); return (c?+c.inicial:0) + D.movs.filter(m=>m.cuenta===id).reduce((s,m)=>s+(m.tipo==="ingreso"?m.importe:-m.importe),0); };
+const saldoTotal = () => D.cuentas.reduce((s,c)=>s+saldoCuenta(c.id),0);
+const delMes = ym => D.movs.filter(m=>mesDe(m.fecha)===ym);
+const gastoCat = (ym,cat) => delMes(ym).filter(m=>m.tipo==="gasto"&&m.categoria===cat).reduce((s,m)=>s+m.importe,0);
+
+let vista="inicio", filtroMes=mesDe(hoyISO());
+const V = document.getElementById("vista");
+document.getElementById("hoy").textContent = new Date().toLocaleDateString("es-ES",{weekday:"long",day:"numeric",month:"long"});
+
+function pintar(){
+  document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("on",b.dataset.v===vista));
+  document.getElementById("nuevo").classList.toggle("oculto", vista==="ajustes");
+  ({inicio,movs,limites,metas,ajustes})[vista]();
+  window.scrollTo(0,0);
+}
+
+function inicio(){
+  const ym=mesDe(hoyISO()), m=delMes(ym);
+  const ent=m.filter(x=>x.tipo==="ingreso").reduce((s,x)=>s+x.importe,0), sal=m.filter(x=>x.tipo==="gasto").reduce((s,x)=>s+x.importe,0);
+  let avisoCopia="";
+  const dias = D.ultimaCopia ? Math.floor((Date.now()-new Date(D.ultimaCopia))/864e5) : null;
+  if (D.movs.length && (dias===null || dias>=30)) avisoCopia = `<div class="aviso" style="margin-bottom:14px">💾 ${dias===null?"Aún no has hecho ninguna copia de seguridad.":"Hace "+dias+" días de tu última copia."} <a href="#" onclick="ir('ajustes');return false">Hazla en Ajustes</a>.</div>`;
+  const alertas = Object.entries(D.limites).filter(([c,l])=>l>0 && gastoCat(ym,c)>=l*0.8).map(([c,l])=>{const g=gastoCat(ym,c);return `<div class="fila"><span>${esc(c)}</span><span class="${g>l?"menos":""}">${eur(g)} de ${eur(l)}</span></div>`}).join("");
+  V.innerHTML = avisoCopia + `
+  <div class="tarjeta"><div class="suave">Tengo en total</div><div class="grande">${eur(saldoTotal())}</div>
+   ${D.cuentas.map(c=>`<div class="fila"><span>${esc(c.nombre)}</span><b>${eur(saldoCuenta(c.id))}</b></div>`).join("")}</div>
+  <div class="tarjeta"><h2>Este mes · ${nombreMes(ym)}</h2>
+   <div class="fila"><span>Me ha entrado</span><span class="mas">${eur(ent)}</span></div>
+   <div class="fila"><span>He gastado</span><span class="menos">${eur(sal)}</span></div>
+   <div class="fila"><span>Me queda del mes</span><b>${eur(ent-sal)}</b></div></div>
+  ${alertas?`<div class="tarjeta"><h2>Cuidado con estos límites</h2>${alertas}</div>`:""}
+  <div class="tarjeta"><h2>Lo último</h2>${listaMovs(D.movs.slice().sort(ordenar).slice(0,5))}</div>`;
+}
+const ordenar=(a,b)=> b.fecha.localeCompare(a.fecha) || b.creado-a.creado;
+function listaMovs(arr){
+  if(!arr.length) return `<div class="vacio">Todavía no has apuntado nada.<br>Pulsa el botón <b>+</b> para empezar.</div>`;
+  return arr.map(m=>{const c=D.cuentas.find(x=>x.id===m.cuenta);return `<div class="fila" onclick="editar('${m.id}')" style="cursor:pointer"><div><div>${esc(m.concepto||m.categoria)}</div><div class="suave">${esc(m.categoria)} · ${esc(c?c.nombre:"")} · ${fmtF(m.fecha)}</div></div><span class="${m.tipo==="ingreso"?"mas":"menos"}">${m.tipo==="ingreso"?"+":"−"}${eur(m.importe)}</span></div>`}).join("");
+}
+
+function movs(){
+  const meses=[...new Set([mesDe(hoyISO()),...D.movs.map(m=>mesDe(m.fecha))])].sort().reverse();
+  const arr=delMes(filtroMes).sort(ordenar);
+  V.innerHTML=`<div class="tarjeta"><label>Mes</label><select onchange="filtroMes=this.value;movs()">${meses.map(m=>`<option value="${m}" ${m===filtroMes?"selected":""}>${nombreMes(m)}</option>`).join("")}</select></div>
+  <div class="tarjeta"><h2>Movimientos</h2><p class="suave" style="margin:0 0 6px">Pulsa uno para cambiarlo o borrarlo.</p>${listaMovs(arr)}</div>`;
+}
+
+function limites(){
+  const ym=mesDe(hoyISO());
+  V.innerHTML=`<div class="tarjeta"><h2>Límites de gasto al mes</h2><p class="suave" style="margin-top:0">Pon cuánto quieres gastar como mucho en cada cosa. Deja 0 si no quieres límite.</p>
+  ${D.categorias.gasto.map(c=>{const l=+D.limites[c]||0,g=gastoCat(ym,c),p=l?Math.min(100,g/l*100):0;return `<div class="fila" style="display:block"><div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><span>${esc(c)}</span><input type="number" inputmode="decimal" min="0" step="1" value="${l||""}" placeholder="0" style="width:110px" onchange="D.limites['${esc(c)}']=+this.value||0;guardar();limites()"></div>${l?`<div class="suave">${eur(g)} gastado de ${eur(l)}</div><div class="barra ${g>l?"pasa":g>=l*.8?"cerca":""}"><i style="width:${p}%"></i></div>`:""}</div>`}).join("")}</div>`;
+}
+
+function metas(){
+  V.innerHTML=`<div class="tarjeta"><h2>Mis metas de ahorro</h2>${D.metas.length?D.metas.map(m=>{const p=Math.min(100,m.ahorrado/m.objetivo*100||0);return `<div class="fila" style="display:block"><div style="display:flex;justify-content:space-between"><b>${esc(m.nombre)}</b><span>${eur(m.ahorrado)} de ${eur(m.objetivo)}</span></div><div class="barra"><i style="width:${p}%"></i></div><div style="display:flex;gap:8px;margin-top:8px"><button class="btn claro" onclick="aportar('${m.id}')">Añadir dinero</button><button class="btn rojo" onclick="borrarMeta('${m.id}')">Quitar</button></div></div>`}).join(""):`<div class="vacio">Aún no tienes metas. Por ejemplo: «Vacaciones», 600 €.</div>`}
+  <button class="btn ancho" onclick="nuevaMeta()">Nueva meta</button></div>`;
+}
+function nuevaMeta(){ abrir(`<button class="x" value="x">×</button><h2>Nueva meta</h2><label>¿Para qué ahorras?</label><input id="mn" required><label>¿Cuánto quieres juntar? (€)</label><input id="mo" type="number" inputmode="decimal" min="1" step="0.01" required><button class="btn ancho" value="ok">Guardar</button>`, ()=>{ D.metas.push({id:uid(),nombre:val("mn"),objetivo:+val("mo"),ahorrado:0}); guardar(); metas(); }); }
+function aportar(id){ const m=D.metas.find(x=>x.id===id); abrir(`<button class="x" value="x">×</button><h2>${esc(m.nombre)}</h2><label>¿Cuánto añades? (pon un número negativo para sacar)</label><input id="ma" type="number" inputmode="decimal" step="0.01" required><button class="btn ancho" value="ok">Guardar</button>`, ()=>{ m.ahorrado=Math.max(0,m.ahorrado+(+val("ma")||0)); guardar(); metas(); }); }
+function borrarMeta(id){ if(confirm("¿Quitar esta meta?")){ D.metas=D.metas.filter(x=>x.id!==id); guardar(); metas(); } }
+
+function ajustes(){
+  V.innerHTML=`<div class="tarjeta"><h2>💾 Copia de seguridad</h2><p class="suave" style="margin-top:0">Tus datos solo están en este aparato. Si borras la app o cambias de móvil, se pierden. Haz una copia de vez en cuando y guárdala donde quieras (correo, Drive, WhatsApp a ti mismo…).</p>
+   <p>${D.ultimaCopia?"Última copia: "+new Date(D.ultimaCopia).toLocaleDateString("es-ES"):"Aún no has hecho ninguna copia."}</p>
+   <button class="btn ancho" onclick="copia()">Hacer copia de seguridad</button>
+   <label class="btn claro ancho" style="text-align:center;color:var(--verde)">Recuperar una copia<input type="file" accept=".json,application/json" class="oculto" onchange="recuperar(this.files[0])"></label>
+   <button class="btn claro ancho" onclick="csv()">Sacar los movimientos a Excel (CSV)</button></div>
+  <div class="tarjeta"><h2>Mis cuentas</h2>${D.cuentas.map(c=>`<div class="fila"><span>${esc(c.nombre)}<br><span class="suave">Saldo al empezar: ${eur(c.inicial)}</span></span><button class="btn claro" onclick="editCuenta('${c.id}')">Cambiar</button></div>`).join("")}<button class="btn ancho" onclick="editCuenta()">Añadir cuenta</button></div>
+  <div class="tarjeta"><h2>Categorías</h2><p class="suave" style="margin-top:0">Gastos: ${D.categorias.gasto.map(esc).join(", ")}<br>Ingresos: ${D.categorias.ingreso.map(esc).join(", ")}</p><button class="btn claro ancho" onclick="nuevaCat()">Añadir categoría</button></div>
+  <div class="tarjeta"><h2>Empezar de cero</h2><p class="suave" style="margin-top:0">Borra todo lo apuntado en este aparato. Haz antes una copia.</p><button class="btn rojo ancho" onclick="borrarTodo()">Borrar todos mis datos</button></div>
+  <p class="suave" style="text-align:center">Esta app no necesita internet ni cuenta. Nadie más ve tus datos.</p>`;
+}
+function descargar(nombre,texto,tipo){ const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([texto],{type:tipo})); a.download=nombre; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000); }
+async function copia(){
+  D.ultimaCopia=new Date().toISOString(); guardar();
+  const nombre=`copia-cuentas-jose-${hoyISO()}.json`, texto=JSON.stringify(D,null,1);
+  const f = new File([texto],nombre,{type:"application/json"});
+  if (navigator.canShare && navigator.canShare({files:[f]})) { try{ await navigator.share({files:[f],title:"Copia de mis cuentas"}); ajustes(); return; }catch(e){ if(e.name==="AbortError"){ajustes();return;} } }
+  descargar(nombre,texto,"application/json"); ajustes();
+}
+function recuperar(file){
+  if(!file) return; const r=new FileReader();
+  r.onload=()=>{ try{ const n=JSON.parse(r.result); if(!n.movs||!n.cuentas) throw 0; if(confirm("Esto sustituye lo que hay ahora en la app por la copia. ¿Seguir?")){ D=n; guardar(); alert("Copia recuperada."); ir("inicio"); } }catch(e){ alert("Ese archivo no es una copia de esta app."); } };
+  r.readAsText(file);
+}
+function csv(){ const q=s=>`"${String(s??"").replace(/"/g,'""')}"`; const filas=[["Fecha","Tipo","Importe","Categoría","Concepto","Cuenta"].join(";")].concat(D.movs.slice().sort((a,b)=>a.fecha.localeCompare(b.fecha)).map(m=>[fmtF(m.fecha),m.tipo,String(m.importe).replace(".",","),q(m.categoria),q(m.concepto),q((D.cuentas.find(c=>c.id===m.cuenta)||{}).nombre)].join(";"))); descargar(`movimientos-jose-${hoyISO()}.csv`,"﻿"+filas.join("\r\n"),"text/csv"); }
+function editCuenta(id){ const c=id?D.cuentas.find(x=>x.id===id):{nombre:"",inicial:0}; abrir(`<button class="x" value="x">×</button><h2>${id?"Cambiar cuenta":"Nueva cuenta"}</h2><label>Nombre (por ejemplo: Banco, Efectivo, Hucha)</label><input id="cn" value="${esc(c.nombre)}" required><label>Dinero que había al empezar (€)</label><input id="ci" type="number" inputmode="decimal" step="0.01" value="${c.inicial||0}"><button class="btn ancho" value="ok">Guardar</button>${id&&D.cuentas.length>1?`<button class="btn rojo ancho" value="borrar">Quitar esta cuenta</button>`:""}`, (v)=>{ if(v==="borrar"){ if(D.movs.some(m=>m.cuenta===id)){alert("Esta cuenta tiene movimientos: no se puede quitar.");return;} D.cuentas=D.cuentas.filter(x=>x.id!==id);} else { c.nombre=val("cn"); c.inicial=+val("ci")||0; if(!id){c.id=uid();D.cuentas.push(c);} } guardar(); ajustes(); }); }
+function nuevaCat(){ abrir(`<button class="x" value="x">×</button><h2>Nueva categoría</h2><label>¿Es de gasto o de ingreso?</label><select id="kt"><option value="gasto">Gasto</option><option value="ingreso">Ingreso</option></select><label>Nombre</label><input id="kn" required><button class="btn ancho" value="ok">Guardar</button>`, ()=>{ const t=val("kt"),n=val("kn").trim(); if(n&&!D.categorias[t].includes(n)) D.categorias[t].push(n); guardar(); ajustes(); }); }
+function borrarTodo(){ if(confirm("¿Seguro? Se borra TODO lo apuntado en este aparato.") && confirm("Última pregunta: ¿has hecho la copia de seguridad? Pulsa Aceptar para borrar.")){ D=JSON.parse(JSON.stringify(INICIAL)); guardar(); ir("inicio"); } }
+
+const dlg=document.getElementById("dlg"), frm=document.getElementById("frm");
+const val=id=>document.getElementById(id).value;
+let alCerrar=null;
+function abrir(html,fn){ frm.innerHTML=html; alCerrar=fn; dlg.showModal(); const p=frm.querySelector("input:not([type=hidden]),select"); if(p) setTimeout(()=>p.focus(),50); }
+frm.addEventListener("submit",e=>{ const v=e.submitter?e.submitter.value:"ok"; if(v==="x"){ return; } if(v==="ok" && !frm.checkValidity()){ e.preventDefault(); frm.reportValidity(); return; } if(alCerrar) alCerrar(v); });
+
+function editar(id){
+  const m = id ? D.movs.find(x=>x.id===id) : {tipo:"gasto",fecha:hoyISO(),importe:"",categoria:D.categorias.gasto[0],concepto:"",cuenta:D.cuentas[0].id};
+  let tipo=m.tipo;
+  const opciones=t=>D.categorias[t].map(c=>`<option ${c===m.categoria?"selected":""}>${esc(c)}</option>`).join("");
+  abrir(`<button class="x" value="x">×</button><h2>${id?"Cambiar movimiento":"Apuntar"}</h2>
+   <div class="tipo"><button type="button" id="tg" class="btn">Gasto</button><button type="button" id="ti" class="btn claro">Ingreso</button></div>
+   <label>Importe (€)</label><input id="mi" type="number" inputmode="decimal" min="0.01" step="0.01" value="${m.importe}" required>
+   <label>Categoría</label><select id="mc">${opciones(tipo)}</select>
+   <label>Concepto (opcional)</label><input id="mt" value="${esc(m.concepto)}" placeholder="Por ejemplo: Mercadona">
+   <label>Cuenta</label><select id="mu">${D.cuentas.map(c=>`<option value="${c.id}" ${c.id===m.cuenta?"selected":""}>${esc(c.nombre)}</option>`).join("")}</select>
+   <label>Fecha</label><input id="mf" type="date" value="${m.fecha}" required>
+   <button class="btn ancho" value="ok">Guardar</button>${id?`<button class="btn rojo ancho" value="borrar" formnovalidate>Borrar</button>`:""}`,
+   v=>{ if(v==="borrar"){ if(confirm("¿Borrar este movimiento?")) D.movs=D.movs.filter(x=>x.id!==id); }
+        else { Object.assign(m,{tipo,importe:Math.round(+val("mi")*100)/100,categoria:val("mc"),concepto:val("mt").trim(),cuenta:val("mu"),fecha:val("mf")}); if(!id){m.id=uid();m.creado=Date.now();D.movs.push(m);} }
+        guardar(); pintar(); });
+  const tg=document.getElementById("tg"), ti=document.getElementById("ti");
+  const ponTipo=t=>{ tipo=t; tg.className="btn"+(t==="gasto"?"":" claro"); ti.className="btn"+(t==="ingreso"?"":" claro"); document.getElementById("mc").innerHTML=opciones(t); };
+  tg.onclick=()=>ponTipo("gasto"); ti.onclick=()=>ponTipo("ingreso"); ponTipo(tipo);
+}
+document.getElementById("nuevo").onclick=()=>editar();
+function ir(v){ vista=v; pintar(); }
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>ir(b.dataset.v));
+
+cargar(); pintar();
+if ("serviceWorker" in navigator && location.protocol==="https:") navigator.serviceWorker.register("sw.js");
+</script>
+</body>
+</html>
