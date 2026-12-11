@@ -523,21 +523,21 @@ function franjaS(ym){ const b=saldoCuenta("banco"), t=saldoCuenta("tarjeta"), mo
 function cajaMesS(ym){ const {P,F,O}=presuMesS(ym), fr=fraccionMesS(ym), toc=O*fr;
   const gas=gastosS(repartidos()).filter(m=>mesDe(m.fecha)===ym&&!esAnualS(m.categoria)).reduce((s,m)=>s+m.importe,0), sal=toc-gas;
   const pas=fr>=1?"Mes completo":fr<=0?"Aún no ha empezado":`Han pasado ${Math.round(fr*diasMes(ym))} de ${diasMes(ym)} días (${Math.round(fr*100)} %)`;
-  return `<div class="tarjeta"><h2 class="sp-h1">Este mes · ${nombreMes(ym).split(" ")[0]}</h2><div class="sub">${pas}</div><div class="sp-grande ${clsS(sal)}">${sgn(sal)}</div>
-   <table class="sp-res"><tr><td>Presupuesto del mes</td><td>${eur(P)}</td></tr><tr class="suave"><td>− parte de los fijos anuales (${eur(F*12)} ÷ 12)</td><td>−${eur(F)}</td></tr>
-   <tr class="sp-tot"><td>Presupuesto de lo que oscila</td><td>${eur(O)}</td></tr><tr><td>Tocaban hasta hoy (${Math.round(fr*100)} %)</td><td>${eur(toc)}</td></tr><tr><td>Gastado</td><td>${eur(gas)}</td></tr>
-   <tr class="sp-tot"><td>Saldo del mes</td><td class="${clsS(sal)}">${sgn(sal)}</td></tr></table></div>`; }
+  return `<div class="tarjeta"><h2 class="sp-h1">Este mes · ${nombreMes(ym).split(" ")[0]}</h2><div class="sub">${pas}</div><div class="sp-grande ${clsS(sal)}">${sgn(sal)}</div><div class="sub" style="margin:-4px 0 10px">${fr<=0?"":`Vamos ${eur(Math.abs(sal))} ${sal<0?"por encima":"por debajo"} de lo previsto para ${fr>=1?"este mes":"estos "+Math.round(fr*diasMes(ym))+" días"}.`}</div>
+   <table class="sp-res"><tr><td>Presupuesto del mes (con los anuales incluidos)</td><td>${eur(P)}</td></tr><tr class="suave"><td>Apartado para los pagos anuales</td><td>−${eur(F)}</td></tr>
+   <tr class="sp-tot"><td>Para el gasto de cada día</td><td>${eur(O)}</td></tr><tr><td>Tocaba gastar hasta hoy (${Math.round(fr*diasMes(ym))} de ${diasMes(ym)} días)</td><td>${eur(toc)}</td></tr><tr><td>Llevamos gastado (sin los anuales)</td><td>${eur(gas)}</td></tr>
+   <tr class="sp-tot"><td>${sal<0?"Nos hemos pasado":"Nos sobra"}</td><td class="${clsS(sal)}">${eur(Math.abs(sal))}</td></tr></table></div>`; }
 
 function cajaAnioS(a){ const {F,O}=presuMesS(a+"-01"), Oa=O*12, Fa=F*12, Pa=Oa+Fa, da=diasAnioS(a), co=corteAnioS(a), toc=Oa*co/da, h=hoyISO();
   const gas=gastosS(repartidos()).filter(m=>m.fecha.slice(0,4)===String(a)&&m.fecha<=h&&!esAnualS(m.categoria)).reduce((s,m)=>s+m.importe,0), osc=toc-gas;
   const fj=fijosAnio(a), dfj=fj.reduce((s,x)=>s+x.dif,0), pagados=fj.filter(x=>x.est==="pag"), sal=osc+dfj;
   const nota=pagados.filter(x=>Math.abs(x.dif)>0.005).map(x=>`${esc(x.c)}: ${eur(x.pag)} pagados, ${eur(x.prev)} previstos`).join(" · ");
-  return `<div class="tarjeta"><h2 class="sp-h1">El año · ${a}</h2><div class="sub">${co>=da?"Año completo":co<=0?"Aún no ha empezado":`Día ${co} de ${da}`}</div><div class="sp-grande ${clsS(sal)}">${sgn(sal)}</div>
-   <table class="sp-res"><tr><td>Presupuesto del año</td><td>${eur(Pa)}</td></tr><tr class="suave"><td>− fijos anuales</td><td>−${eur(Fa)}</td></tr>
-   <tr class="sp-tot"><td>Presupuesto de lo que oscila</td><td>${eur(Oa)}</td></tr><tr><td>Tocaban hasta hoy (${co} de ${da} días)</td><td>${eur(toc)}</td></tr><tr><td>Gastado</td><td>${eur(gas)}</td></tr>
-   <tr><td>${osc>=0?"Ahorro":"Exceso"} sobre presupuesto (lo que oscila)</td><td class="${clsS(osc)}">${sgn(osc)}</td></tr>
-   <tr><td>${dfj>=0?"Ahorro":"Exceso"} sobre presupuesto (fijos anuales)${nota?`<div class="sp-nota">${nota}</div>`:pagados.length?"":`<div class="sp-nota">aún no se ha pagado ninguno</div>`}</td><td class="${clsS(dfj)}">${sgn(dfj)}</td></tr>
-   <tr class="sp-tot"><td>Saldo del año</td><td class="${clsS(sal)}">${sgn(sal)}</td></tr></table></div>`; }
+  return `<div class="tarjeta"><h2 class="sp-h1">El año · ${a}</h2><div class="sub">${co>=da?"Año completo":co<=0?"Aún no ha empezado":`Día ${co} de ${da}`}</div><div class="sp-grande ${clsS(sal)}">${sgn(sal)}</div><div class="sub" style="margin:-4px 0 10px">${co<=0?"":`Vamos ${eur(Math.abs(sal))} ${sal<0?"por encima":"por debajo"} de lo previsto ${co>=da?"en el año":"a día de hoy"}.`}</div>
+   <table class="sp-res"><tr><td>Presupuesto del año (con los anuales incluidos)</td><td>${eur(Pa)}</td></tr><tr class="suave"><td>Apartado para los pagos anuales</td><td>−${eur(Fa)}</td></tr>
+   <tr class="sp-tot"><td>Para el gasto de cada día</td><td>${eur(Oa)}</td></tr><tr><td>Tocaba gastar hasta hoy (${co} de ${da} días)</td><td>${eur(toc)}</td></tr><tr><td>Llevamos gastado (sin los anuales)</td><td>${eur(gas)}</td></tr>
+   <tr><td>Gasto de cada día: ${osc<0?"nos hemos pasado":"nos sobra"}</td><td class="${clsS(osc)}">${eur(Math.abs(osc))}</td></tr>
+   <tr><td>Pagos anuales: ${dfj<0?"nos hemos pasado":"nos sobra"}${nota?`<div class="sp-nota">${nota}</div>`:pagados.length?"":`<div class="sp-nota">aún no se ha pagado ninguno</div>`}</td><td class="${clsS(dfj)}">${eur(Math.abs(dfj))}</td></tr>
+   <tr class="sp-tot"><td>En total, ${sal<0?"nos hemos pasado":"nos sobra"}</td><td class="${clsS(sal)}">${eur(Math.abs(sal))}</td></tr></table></div>`; }
 
 function conceptosMesS(ym){ const T=limTab(ym), fr=fraccionMesS(ym), G=gastosS(repartidos()).filter(m=>mesDe(m.fecha)===ym&&!esAnualS(m.categoria));
   const gC=c=>G.filter(m=>m.categoria===c).reduce((s,m)=>s+m.importe,0);
