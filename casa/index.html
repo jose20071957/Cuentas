@@ -423,8 +423,8 @@ function presupuestos(ym,m){
 }
 let abiertos={};
 function ponLimite(cq){ const c=dq(cq), l=limDe(c,mesSel);
-  abrir(`<button class="x" value="x">×</button><h2>Presupuesto de ${esc(c)}</h2><p class="suave">Lo máximo que quieres gastar al mes. Pon 0 para quitarlo.</p><label>Límite al mes (€)</label><input id="li" type="number" inputmode="decimal" min="0" step="1" value="${l||""}" required><label>¿Cada cuánto se paga?</label><select id="pe"><option value="0">Todos los meses (mensual)</option><option value="o" ${D.ocasionales[c]?"selected":""}>De vez en cuando (se compara con el año)</option>${["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"].map((n,k)=>`<option value="${k+1}" ${+D.anuales[c]===k+1?"selected":""}>Una vez al año, en ${n}</option>`).join("")}</select><p class="suave">Si es anual, solo sale el mes en que se paga, con el importe del año (12 × el del mes). Si es de vez en cuando, sale siempre lo gastado en el año frente al presupuesto del año.</p><button class="btn ancho" value="ok">Guardar</button>`,
-   ()=>{ const pv=val("pe"), pe=+pv; delete D.anuales[c]; delete D.ocasionales[c]; if(pv==="o") D.ocasionales[c]=true; else if(pe) D.anuales[c]=pe; const v=+val("li")||0; const T=limTab(mesSel); if(v>0) T[c]=v; else delete T[c]; guardar(); pintar(); }); }
+  abrir(`<button class="x" value="x">×</button><h2>Presupuesto de ${esc(c)}</h2><p class="suave">Lo máximo que quieres gastar. Pon 0 para quitarlo.</p><label id="lil">${D.anuales[c]||D.ocasionales[c]?"Importe del año (€)":"Límite al mes (€)"}</label><input id="li" type="number" inputmode="decimal" min="0" step="0.01" value="${l?(D.anuales[c]||D.ocasionales[c]?Math.round(l*1200)/100:l):""}" required><label>¿Cada cuánto se paga?</label><select id="pe" onchange="document.getElementById('lil').textContent=this.value==='0'?'Límite al mes (€)':'Importe del año (€)'"><option value="0">Todos los meses (mensual)</option><option value="o" ${D.ocasionales[c]?"selected":""}>De vez en cuando (se compara con el año)</option>${["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"].map((n,k)=>`<option value="${k+1}" ${+D.anuales[c]===k+1?"selected":""}>Una vez al año, en ${n}</option>`).join("")}</select><p class="suave">Si se paga todos los meses, escribe lo de un mes. Si es anual o de vez en cuando, escribe lo del año entero: la app lo reparte sola.</p><button class="btn ancho" value="ok">Guardar</button>`,
+   ()=>{ const pv=val("pe"), pe=+pv; delete D.anuales[c]; delete D.ocasionales[c]; if(pv==="o") D.ocasionales[c]=true; else if(pe) D.anuales[c]=pe; const v=pv!=="0"?(+val("li")||0)/12:(+val("li")||0); const T=limTab(mesSel); if(v>0) T[c]=v; else delete T[c]; guardar(); pintar(); }); }
 function nuevoLimite(){ const sin=D.categorias.gasto.filter(c=>!(limDe(c,mesSel)>0));
   abrir(`<button class="x" value="x">×</button><h2>Nuevo presupuesto</h2><label>Categoría</label><select id="lc">${sin.map(c=>`<option value="${esc(c)}">${info("gasto",c).icono} ${esc(c)}</option>`).join("")}</select><label>Límite al mes (€)</label><input id="li" type="number" inputmode="decimal" min="1" step="1" required><button class="btn ancho" value="ok">Guardar</button>`,
    ()=>{ limTab(mesSel)[val("lc")]=+val("li")||0; guardar(); pintar(); }); }
@@ -646,6 +646,24 @@ function plazosHtml(){ const L=(D.plazos||[]); if(!L.length) return "";
 function pagarCuota(i){ const p=D.plazos[i]; abrir(`<button class="x" value="x">×</button><h2>✅ ${esc(p.nombre)}: cuota ${p.pagadas.length+1} de ${p.total}</h2><label>Importe (€)</label><input id="qi" type="number" inputmode="decimal" step="0.01" value="${p.cuota}" required><label>Fecha</label><input id="qf" type="date" value="${hoyISO()}" required><button class="btn ancho" value="ok">Guardar</button>`,
   v=>{ if(v!=="ok") return; p.pagadas.push({fecha:val("qf"),imp:Math.round(+val("qi")*100)/100}); guardar(); pintar(); }); }
 
+/* ---------- PRESUPUESTO DEL AÑO por categorías (José 11-12) ---------- */
+let abiertosA={};
+function presuAnioCaja(a){ const ym=a+"-01";
+  const M=delAnio(a).filter(m=>m.tipo==="gasto");
+  const gC=c=>M.filter(m=>m.categoria===c).reduce((s,m)=>s+m.importe,0), lA=c=>limDe(c,ym)*12;
+  const con=D.categorias.gasto.filter(c=>!EXCL.includes(c)&&(lA(c)>0||gC(c)>0));
+  const fila=(nom,L,G,extra,click)=>{ const p=L?G/L*100:100;
+    return `<div class="pres"><div class="l1"${click?` onclick="${click}" style="cursor:pointer"`:""}>${nom}<b>${eur(G)}</b><span class="suave">/</span><span>${eur(L)}</span></div><div class="barra ${p>100?"pasa":p>=80?"cerca":""}"><i style="width:${Math.min(100,p)}%"></i></div><div class="l3"><span class="${p>100?"menos":""}">${L?Math.round(p)+"% usado":"Sin presupuesto este año"}${extra||""}</span><span class="${G>L?"menos":""}">${G>L?"Te pasas "+eur(G-L):"Quedan "+eur(L-G)}</span></div></div>`; };
+  const etq=c=>D.anuales[c]?` <span class="etq-anual">anual · ${MESES_S[D.anuales[c]-1]}</span>`:D.ocasionales[c]?` <span class="etq-anual">de vez en cuando</span>`:"";
+  const nomC=c=>`<span>${info("gasto",c).icono}</span><span class="nom">${esc(c)}${etq(c)}</span>`;
+  let h="", tL=0, tG=0; const us=new Set();
+  (D.grupos||[]).forEach((gr,gi)=>{ const cs=con.filter(c=>gr.cats.includes(c)); if(!cs.length) return; cs.forEach(c=>us.add(c));
+    const L=cs.reduce((s,c)=>s+lA(c),0), G=cs.reduce((s,c)=>s+gC(c),0), ab=!!abiertosA[gi]; tL+=L; tG+=G;
+    h+=fila(`<span>${gr.icono||"📁"}</span><span class="nom"><b>${esc(gr.nombre)}</b> <span class="suave">${ab?"▴ ocultar":"▾ ver detalle"}</span></span>`,L,G,` · ${cs.length} conceptos`,`abiertosA[${gi}]=!abiertosA[${gi}];pintar()`);
+    if(ab) cs.forEach(c=>{ h+=`<div style="margin-left:26px">${fila(nomC(c),lA(c),gC(c))}</div>`; }); });
+  con.filter(c=>!us.has(c)).forEach(c=>{ tL+=lA(c); tG+=gC(c); h+=fila(nomC(c),lA(c),gC(c)); });
+  return `<div class="tarjeta"><h2>Presupuesto del año ${a}</h2><div class="sub">Lo gastado en el año en cada categoría, frente a su presupuesto del año. Pulsa un grupo para ver sus conceptos. Para cambiar un presupuesto: «Vista mensual» → «Presupuestos mensuales» → pulsa la cifra.</div>${h}<div style="border-top:2px solid var(--texto);margin-top:8px;padding-top:4px">${fila(`<span>🧾</span><span class="nom"><b>Total del año</b></span>`,tL,tG)}</div></div>`; }
+
 /* ---------- APORTACIONES ---------- */
 function aportesHtml(ym){ const L=(D.aportes||[]);
   return L.map(a=>{ const pu=D.movs.filter(m=>m.persona===a.persona&&(m.tipo==="ingreso"||m.categoria==="A cuenta de "+a.persona)&&mesDe(m.fecha)===ym).reduce((s,m)=>s+(m.tipo==="ingreso"?m.importe:-m.importe),0), falta=Math.round((a.mensual-pu)*100)/100, pc=a.mensual?Math.min(100,pu/a.mensual*100):0;
@@ -710,7 +728,7 @@ function anual(){
   </div>
   <div class="rej dos-b">
     <div class="tarjeta"><div class="tcab"><div><h2>Resumen de los 12 meses</h2><div class="sub">Pulsa en un mes para ver su detalle</div></div></div>${leyG()}<div class="graf">${barras(ms.map(mesCorto),[{v:I,c:"var(--verde)"},{v:G,c:"var(--rojo)"}],{maxG:44,clic:i=>`modo='mes';mesSel='${ms[i]}';pintar()`,titulo:i=>`${nombreMes(ms[i])}: entra ${eur(I[i])}, sale ${eur(G[i])}`})}</div></div>
-    <div class="tarjeta"><div class="tcab"><div><h2>Gastos del año por categoría</h2><div class="sub">Distribución acumulada de ${a}</div></div></div>${donut(porCategoria(delAnio(a),"gasto"),"gasto","GASTO ANUAL")}</div>
+    ${presuAnioCaja(a)}<div class="tarjeta"><div class="tcab"><div><h2>Gastos del año por categoría</h2><div class="sub">Distribución acumulada de ${a}</div></div></div>${donut(porCategoria(delAnio(a),"gasto"),"gasto","GASTO ANUAL")}</div>
   </div>
   <div class="rej dos-b">
     <div class="tarjeta"><div class="tcab"><div><h2>Ahorro acumulado del año</h2><div class="sub">Cómo crece (o baja) tu ahorro mes a mes</div></div></div><div class="graf">${lineas(ms.slice(0,ultimo).map(mesCorto),[{v:AC.slice(0,ultimo),c:"var(--acento)",relleno:true}])}</div></div>
