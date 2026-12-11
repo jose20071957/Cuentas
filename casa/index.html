@@ -492,11 +492,20 @@ function repartidos(){ const out=[]; D.movs.forEach(m=>{ const n=+m.meses||0;
       out.push(Object.assign({},m,{importe:k===n-1?Math.round((m.importe-base*(n-1))*100)/100:base,fecha:ym+"-"+String(d).padStart(2,"0"),virt:true})); } }
   else out.push(m); }); return out; }
 const esAnualS = c => !!(D.anuales||{})[c];
+const RECIBOS_DEF = ["Luz","Agua","Gas","Escalera","Teléfono","Alarma","Seguro Casa","Antonia (limpieza)","Garaje"];
+const esReciboS = c => !esAnualS(c) && (D.recibos ? !!D.recibos[c] : RECIBOS_DEF.includes(c));
+const esFijoS = c => esAnualS(c) || esReciboS(c);   // lo que NO es gasto del día a día
 function diasAnioS(a){ a=+a; return (a%4===0&&(a%100!==0||a%400===0))?366:365; }
 function diaDelAnioS(f){ const d=new Date(f+"T12:00:00"), i=new Date(d.getFullYear(),0,1,12); return Math.round((d-i)/864e5)+1; }
 function fraccionMesS(ym){ const h=hoyISO(), hm=mesDe(h); if(ym<hm) return 1; if(ym>hm) return 0; return +h.slice(8,10)/diasMes(ym); }
 function corteAnioS(a){ const h=hoyISO(), ha=h.slice(0,4); a=String(a); if(a<ha) return diasAnioS(a); if(a>ha) return 0; return diaDelAnioS(h); }
-function presuMesS(ym){ const T=limTab(ym); let P=0,F=0; Object.keys(T).forEach(c=>{ const v=+T[c]||0; P+=v; if(esAnualS(c)) F+=v; }); return {P,F,O:P-F}; }
+function presuMesS(ym){ const T=limTab(ym); let P=0,F=0,R=0; Object.keys(T).forEach(c=>{ const v=+T[c]||0; P+=v; if(esAnualS(c)) F+=v; else if(esReciboS(c)) R+=v; }); return {P,F,R,O:P-F-R}; }
+function recibosAnio(a){ const h=hoyISO(), hy=h.slice(0,4), hm=+h.slice(5,7); a=String(a); const mc=a<hy?12:a>hy?0:hm-1, ymAct=a+"-"+String(hm).padStart(2,"0");
+  const G=gastosS(repartidos()).filter(m=>m.fecha.slice(0,4)===a);
+  const cats=D.categorias.gasto.filter(c=>esReciboS(c)&&(limDe(c,a+"-01")>0||G.some(m=>m.categoria===c)));
+  return cats.map(c=>{ const L=limDe(c,a+"-01"), Gc=G.filter(m=>m.categoria===c), mesN=m=>+m.fecha.slice(5,7);
+    const pagAnt=Gc.filter(m=>mesN(m)<=mc).reduce((s,m)=>s+m.importe,0), pagAct=a===hy?Gc.filter(m=>mesDe(m.fecha)===ymAct).reduce((s,m)=>s+m.importe,0):0;
+    const prev=L*mc+(pagAct>0?L:0), pag=pagAnt+pagAct; return {c,L,prev,pag,dif:prev-pag}; }); }
 const gastosS = arr => arr.filter(m=>m.tipo==="gasto"&&cuenta_(m));
 const sgn = v => (v>=0?"+":"−")+eur(Math.abs(v)).replace(/^-/,"");
 const clsS = v => v>=0?"mas":"menos";
@@ -520,28 +529,29 @@ function franjaS(ym){ const b=saldoCuenta("banco"), t=saldoCuenta("tarjeta"), mo
     <span class="sp-cargo"><button class="btn claro" onclick="saldosInicio()">📌 Saldos de inicio</button> <button class="btn claro" onclick="cargoTarjeta()">💳 Cargo de la tarjeta</button></span>
     <div class="sp-sep"></div>${ap}${A.length===2?`<div class="sp-dato"><div class="sp-et">Diferencia en el año</div><div class="sp-va">${eur(Math.abs(dif))}</div><div class="sp-fa suave">${dif>0?esc(A[1].persona)+" lleva más":dif<0?esc(A[0].persona)+" lleva más":"van iguales"}</div></div>`:""}</div>`; }
 
-function cajaMesS(ym){ const {P,F,O}=presuMesS(ym), fr=fraccionMesS(ym), toc=O*fr;
-  const gas=gastosS(repartidos()).filter(m=>mesDe(m.fecha)===ym&&!esAnualS(m.categoria)).reduce((s,m)=>s+m.importe,0), sal=toc-gas;
+function cajaMesS(ym){ const {P,F,R,O}=presuMesS(ym), fr=fraccionMesS(ym), toc=O*fr;
+  const gas=gastosS(repartidos()).filter(m=>mesDe(m.fecha)===ym&&!esFijoS(m.categoria)).reduce((s,m)=>s+m.importe,0), sal=toc-gas;
   const pas=fr>=1?"Mes completo":fr<=0?"Aún no ha empezado":`Han pasado ${Math.round(fr*diasMes(ym))} de ${diasMes(ym)} días (${Math.round(fr*100)} %)`;
   return `<div class="tarjeta"><h2 class="sp-h1">Este mes · ${nombreMes(ym).split(" ")[0]}</h2><div class="sub">${pas}</div><div class="sp-grande ${clsS(sal)}">${sgn(sal)}</div><div class="sub" style="margin:-4px 0 10px">${fr<=0?"":`Vamos ${eur(Math.abs(sal))} ${sal<0?"por encima":"por debajo"} de lo previsto para ${fr>=1?"este mes":"estos "+Math.round(fr*diasMes(ym))+" días"}.`}</div>
-   <table class="sp-res"><tr><td>Presupuesto del mes (con los anuales incluidos)</td><td>${eur(P)}</td></tr><tr class="suave"><td>Apartado para los pagos anuales</td><td>−${eur(F)}</td></tr>
-   <tr class="sp-tot"><td>Para el gasto de cada día</td><td>${eur(O)}</td></tr><tr><td>Tocaba gastar hasta hoy (${Math.round(fr*diasMes(ym))} de ${diasMes(ym)} días)</td><td>${eur(toc)}</td></tr><tr><td>Llevamos gastado (sin los anuales)</td><td>${eur(gas)}</td></tr>
+   <table class="sp-res"><tr><td>Presupuesto del mes (todo incluido)</td><td>${eur(P)}</td></tr><tr class="suave"><td>Apartado para los pagos anuales</td><td>−${eur(F)}</td></tr><tr class="suave"><td>Apartado para los recibos fijos</td><td>−${eur(R)}</td></tr>
+   <tr class="sp-tot"><td>Para el gasto de cada día</td><td>${eur(O)}</td></tr><tr><td>Tocaba gastar hasta hoy (${Math.round(fr*diasMes(ym))} de ${diasMes(ym)} días)</td><td>${eur(toc)}</td></tr><tr><td>Llevamos gastado (sin anuales ni recibos)</td><td>${eur(gas)}</td></tr>
    <tr class="sp-tot"><td>${sal<0?"Nos hemos pasado":"Nos sobra"}</td><td class="${clsS(sal)}">${eur(Math.abs(sal))}</td></tr></table></div>`; }
 
-function cajaAnioS(a){ const {F,O}=presuMesS(a+"-01"), Oa=O*12, Fa=F*12, Pa=Oa+Fa, da=diasAnioS(a), co=corteAnioS(a), toc=Oa*co/da, h=hoyISO();
-  const gas=gastosS(repartidos()).filter(m=>m.fecha.slice(0,4)===String(a)&&m.fecha<=h&&!esAnualS(m.categoria)).reduce((s,m)=>s+m.importe,0), osc=toc-gas;
-  const fj=fijosAnio(a), dfj=fj.reduce((s,x)=>s+x.dif,0), pagados=fj.filter(x=>x.est==="pag"), sal=osc+dfj;
+function cajaAnioS(a){ const {F,R,O}=presuMesS(a+"-01"), Oa=O*12, Fa=F*12, Ra=R*12, Pa=Oa+Fa+Ra, da=diasAnioS(a), co=corteAnioS(a), toc=Oa*co/da, h=hoyISO();
+  const gas=gastosS(repartidos()).filter(m=>m.fecha.slice(0,4)===String(a)&&m.fecha<=h&&!esFijoS(m.categoria)).reduce((s,m)=>s+m.importe,0), osc=toc-gas;
+  const fj=fijosAnio(a), dfj=fj.reduce((s,x)=>s+x.dif,0), pagados=fj.filter(x=>x.est==="pag"), rc=recibosAnio(a), dre=rc.reduce((s,x)=>s+x.dif,0), sal=osc+dre+dfj;
   const nota=pagados.filter(x=>Math.abs(x.dif)>0.005).map(x=>`${esc(x.c)}: ${eur(x.pag)} pagados, ${eur(x.prev)} previstos`).join(" · ");
   return `<div class="tarjeta"><h2 class="sp-h1">El año · ${a}</h2><div class="sub">${co>=da?"Año completo":co<=0?"Aún no ha empezado":`Día ${co} de ${da}`}</div><div class="sp-grande ${clsS(sal)}">${sgn(sal)}</div><div class="sub" style="margin:-4px 0 10px">${co<=0?"":`Vamos ${eur(Math.abs(sal))} ${sal<0?"por encima":"por debajo"} de lo previsto ${co>=da?"en el año":"a día de hoy"}.`}</div>
-   <table class="sp-res"><tr><td>Presupuesto del año (con los anuales incluidos)</td><td>${eur(Pa)}</td></tr><tr class="suave"><td>Apartado para los pagos anuales</td><td>−${eur(Fa)}</td></tr>
-   <tr class="sp-tot"><td>Para el gasto de cada día</td><td>${eur(Oa)}</td></tr><tr><td>Tocaba gastar hasta hoy (${co} de ${da} días)</td><td>${eur(toc)}</td></tr><tr><td>Llevamos gastado (sin los anuales)</td><td>${eur(gas)}</td></tr>
+   <table class="sp-res"><tr><td>Presupuesto del año (todo incluido)</td><td>${eur(Pa)}</td></tr><tr class="suave"><td>Apartado para los pagos anuales</td><td>−${eur(Fa)}</td></tr><tr class="suave"><td>Apartado para los recibos fijos</td><td>−${eur(Ra)}</td></tr>
+   <tr class="sp-tot"><td>Para el gasto de cada día</td><td>${eur(Oa)}</td></tr><tr><td>Tocaba gastar hasta hoy (${co} de ${da} días)</td><td>${eur(toc)}</td></tr><tr><td>Llevamos gastado (sin anuales ni recibos)</td><td>${eur(gas)}</td></tr>
    <tr><td>Gasto de cada día: ${osc<0?"nos hemos pasado":"nos sobra"}</td><td class="${clsS(osc)}">${eur(Math.abs(osc))}</td></tr>
+   <tr><td>Recibos fijos: ${dre<0?"nos hemos pasado":"nos sobra"}<div class="sp-nota">los meses ya cerrados y los recibos de este mes que ya han llegado</div></td><td class="${clsS(dre)}">${eur(Math.abs(dre))}</td></tr>
    <tr><td>Pagos anuales: ${dfj<0?"nos hemos pasado":"nos sobra"}${nota?`<div class="sp-nota">${nota}</div>`:pagados.length?"":`<div class="sp-nota">aún no se ha pagado ninguno</div>`}</td><td class="${clsS(dfj)}">${eur(Math.abs(dfj))}</td></tr>
    <tr class="sp-tot"><td>En total, ${sal<0?"nos hemos pasado":"nos sobra"}</td><td class="${clsS(sal)}">${eur(Math.abs(sal))}</td></tr></table></div>`; }
 
-function conceptosMesS(ym){ const T=limTab(ym), fr=fraccionMesS(ym), G=gastosS(repartidos()).filter(m=>mesDe(m.fecha)===ym&&!esAnualS(m.categoria));
+function conceptosMesS(ym){ const T=limTab(ym), fr=fraccionMesS(ym), G=gastosS(repartidos()).filter(m=>mesDe(m.fecha)===ym&&!esFijoS(m.categoria));
   const gC=c=>G.filter(m=>m.categoria===c).reduce((s,m)=>s+m.importe,0);
-  const cats=D.categorias.gasto.filter(c=>!esAnualS(c)&&c!=="Traspaso"&&((+T[c]||0)>0||gC(c)>0));
+  const cats=D.categorias.gasto.filter(c=>!esFijoS(c)&&c!=="Traspaso"&&((+T[c]||0)>0||gC(c)>0));
   const fila=(nom,pr,ga,cl,extra)=>{ const to=pr*fr, d=to-ga; return `<tr class="${cl||""}" ${extra||""}><td>${nom}</td><td class="suave">${eur(pr)}</td><td class="suave">${eur(to)}</td><td>${eur(ga)}</td><td class="${clsS(d)}"><b>${sgn(d)}</b></td></tr>`; };
   let h="", tp=0, tg=0; const usadas=new Set();
   (D.grupos||[]).forEach((g,gi)=>{ const cs=cats.filter(c=>g.cats.includes(c)); if(!cs.length) return; cs.forEach(c=>usadas.add(c));
@@ -556,7 +566,7 @@ function conceptosMesS(ym){ const T=limTab(ym), fr=fraccionMesS(ym), G=gastosS(r
 
 let GRAF_S=null;
 function graficaAnioS(a){ const {O}=presuMesS(a+"-01"), Oa=O*12, da=diasAnioS(a), co=corteAnioS(a), h=hoyISO();
-  const G=gastosS(repartidos()).filter(m=>m.fecha.slice(0,4)===String(a)&&m.fecha<=h&&!esAnualS(m.categoria));
+  const G=gastosS(repartidos()).filter(m=>m.fecha.slice(0,4)===String(a)&&m.fecha<=h&&!esFijoS(m.categoria));
   const dia=Array(da+1).fill(0); G.forEach(m=>{ dia[diaDelAnioS(m.fecha)]+=m.importe; });
   const real=[0]; for(let d=1;d<=da;d++) real[d]=real[d-1]+dia[d];
   const pres=d=>Oa*d/da, fin=Math.min(da,Math.max(co+31,62)), W=880,H=820,L=110,T=20,B=55,R=16,pw=W-L-R,ph=H-T-B;
@@ -595,7 +605,7 @@ function fijosAnioS(a){ const fj=fijosAnio(a), pr=fj.reduce((s,x)=>s+x.prev,0), 
     <tr class="sp-tot"><td>Total</td><td></td><td>${eur(pr)}</td><td>pagado ${eur(pg)} · falta ${eur(falta)}</td><td class="${clsS(d)}">${sgn(d)}</td></tr></table></div>`; }
 
 function saldos(){ const ym=mesSel, a=ym.slice(0,4);
-  V.innerHTML = avisoCopia() + barraVista() + franjaS(ym) + `<div class="sp-rej">${cajaMesS(ym)}${cajaAnioS(a)}${conceptosMesS(ym)}${graficaAnioS(a)}${fijosMesS(ym)}${fijosAnioS(a)}${furgoHtml()}${plazosHtml()}</div>`; }
+  V.innerHTML = avisoCopia() + barraVista() + franjaS(ym) + `<div class="sp-rej">${cajaMesS(ym)}${cajaAnioS(a)}${conceptosMesS(ym)}${graficaAnioS(a)}${recibosS(ym)}${fijosMesS(ym)}${fijosAnioS(a)}${furgoHtml()}${plazosHtml()}</div>`; }
 
 function cargoTarjeta(){ const debe=Math.max(0,Math.round(-saldoCuenta("tarjeta")*100)/100);
   abrir(`<button class="x" value="x">×</button><h2>💳 Cargo de la tarjeta</h2><p class="suave">Lo que el banco ha cobrado de la tarjeta. Ya viene escrito lo que se debe; si el banco cobró otra cifra, cámbiala.</p>
@@ -664,6 +674,17 @@ function presuAnioCaja(a){ const ym=a+"-01";
   con.filter(c=>!us.has(c)).forEach(c=>{ tL+=lA(c); tG+=gC(c); h+=fila(nomC(c),lA(c),gC(c),"","",c); });
   return `<div class="tarjeta"><h2>Presupuesto del año ${a}</h2><div class="sub">Lo gastado en el año en cada categoría, frente a su presupuesto del año. Pulsa un grupo para ver sus conceptos, y la cifra de un concepto para cambiar su presupuesto del año.</div>${h}<div style="border-top:2px solid var(--texto);margin-top:8px;padding-top:4px">${fila(`<span>🧾</span><span class="nom"><b>Total del año</b></span>`,tL,tG)}</div></div>`; }
 
+/* ---------- RECIBOS FIJOS (José 11-12): enteros en su mes, se comprueban aparte ---------- */
+function recibosS(ym){ const a=ym.slice(0,4), rc=recibosAnio(a), G=gastosS(repartidos()).filter(m=>mesDe(m.fecha)===ym);
+  if(!rc.length) return "";
+  const este=c=>G.filter(m=>m.categoria===c).reduce((s,m)=>s+m.importe,0);
+  let tl=0,te=0,td=0, lleg=0;
+  const filas=rc.map(x=>{ const e=este(x.c); tl+=x.L; te+=e; td+=x.dif; if(e>0) lleg++;
+    return `<tr><td>${info("gasto",x.c).icono} ${esc(x.c)}</td><td>${eur(x.L)}</td><td>${e>0?`<span class="mas"><b>✅ ${eur(e)}</b></span>`:`<span class="suave"><b>⏳ aún no</b></span>`}</td><td class="${clsS(x.dif)}">${sgn(x.dif)}</td></tr>`; }).join("");
+  return `<div class="tarjeta"><h2>Recibos fijos · ${nombreMes(ym).split(" ")[0]}</h2><div class="sub">Llegan cuando llegan: no se reparten por días. Han llegado ${lleg} de ${rc.length}.</div>
+   <table class="sp-tab"><tr class="suave"><td>Recibo</td><td>Previsto al mes</td><td>Este mes</td><td>En el año</td></tr>${filas}
+   <tr class="sp-tot"><td>Total</td><td>${eur(tl)}</td><td>${eur(te)}</td><td class="${clsS(td)}">${sgn(td)}</td></tr></table>
+   <div class="sub" style="margin-top:10px">«En el año»: lo previsto menos lo pagado, contando los meses cerrados y los recibos de este mes que ya han llegado. En verde, nos sobra; en rojo, nos hemos pasado.</div></div>`; }
 /* ---------- APORTACIONES ---------- */
 function aportesHtml(ym){ const L=(D.aportes||[]);
   return L.map(a=>{ const pu=D.movs.filter(m=>m.persona===a.persona&&(m.tipo==="ingreso"||m.categoria==="A cuenta de "+a.persona)&&mesDe(m.fecha)===ym).reduce((s,m)=>s+(m.tipo==="ingreso"?m.importe:-m.importe),0), falta=Math.round((a.mensual-pu)*100)/100, pc=a.mensual?Math.min(100,pu/a.mensual*100):0;
