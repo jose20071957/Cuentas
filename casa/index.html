@@ -486,7 +486,10 @@ function hecho(id,ym){ const r=D.recordatorios.find(x=>x.id===id); const hoy=hoy
 
 /* ---------- PANEL FRONTAL DE SALDOS (diseño de José, 11-12) ---------- */
 let abiertosS={};
-function repartidos(){ const out=[]; D.movs.forEach(m=>{ const n=+m.meses||0;
+function repartidos(){ const out=[], mover=new Map();   // José 11-12: cada cuota de un plazo cuenta en su mes (1ª, 2ª, 3ª…), pague el día que pague
+  (D.plazos||[]).forEach(p=>{ const pg=p.pagadas||[]; if(!pg.length) return; const m0=mesDe(pg[0].fecha);
+    pg.forEach((q,k)=>{ const mv=D.movs.find(m=>m.tipo==="gasto"&&m.fecha===q.fecha&&Math.abs(m.importe-q.imp)<0.01&&!mover.has(m)); if(mv) mover.set(mv,sumaMes(m0,k)+"-01"); }); });
+  D.movs.forEach(m0=>{ const m=mover.has(m0)?Object.assign({},m0,{fecha:mover.get(m0)}):m0; const n=+m.meses||0;
   if(m.tipo==="gasto"&&n>1){ const base=Math.round(m.importe/n*100)/100;
     for(let k=0;k<n;k++){ const ym=sumaMes(mesDe(m.fecha),k), d=Math.min(+m.fecha.slice(8,10),diasMes(ym));
       out.push(Object.assign({},m,{importe:k===n-1?Math.round((m.importe-base*(n-1))*100)/100:base,fecha:ym+"-"+String(d).padStart(2,"0"),virt:true})); } }
@@ -654,7 +657,11 @@ function plazosHtml(){ const L=(D.plazos||[]); if(!L.length) return "";
       <details class="sp-menu"><summary>📋 Ver cuotas pagadas (${n})</summary><table class="sp-tab">${p.pagadas.map((c,k)=>`<tr><td>Cuota ${k+1}</td><td>${fF(c.fecha)}</td><td>${eur(c.imp)}</td></tr>`).join("")||`<tr><td>Ninguna todavía</td></tr>`}</table></details></div>`; }).join("")}
     <div class="sub">Aquí solo se lleva la cuenta de las cuotas. El dinero que sale se apunta como siempre, en su cuenta.</div></div>`; }
 function pagarCuota(i){ const p=D.plazos[i]; abrir(`<button class="x" value="x">×</button><h2>✅ ${esc(p.nombre)}: cuota ${p.pagadas.length+1} de ${p.total}</h2><label>Importe (€)</label><input id="qi" type="number" inputmode="decimal" step="0.01" value="${p.cuota}" required><label>Fecha</label><input id="qf" type="date" value="${hoyISO()}" required><button class="btn ancho" value="ok">Guardar</button>`,
-  v=>{ if(v!=="ok") return; p.pagadas.push({fecha:val("qf"),imp:Math.round(+val("qi")*100)/100}); guardar(); pintar(); }); }
+  v=>{ if(v!=="ok") return; const q={fecha:val("qf"),imp:Math.round(+val("qi")*100)/100}, ant=p.pagadas[p.pagadas.length-1];
+    const g=ant&&D.movs.find(m=>m.tipo==="gasto"&&m.fecha===ant.fecha&&Math.abs(m.importe-ant.imp)<0.01), ap=g&&D.movs.find(m=>m.tipo==="ingreso"&&m.cuenta===g.cuenta&&m.fecha===ant.fecha&&Math.abs(m.importe-ant.imp)<0.01);
+    if(g) D.movs.push(Object.assign({},g,{id:uid(),fecha:q.fecha,importe:q.imp,creado:Date.now()}));   // la cuota se apunta también como gasto, igual que las anteriores
+    if(ap) D.movs.push(Object.assign({},ap,{id:uid(),fecha:q.fecha,importe:q.imp,creado:Date.now()}));
+    p.pagadas.push(q); guardar(); pintar(); }); }
 
 /* ---------- PRESUPUESTO DEL AÑO por categorías (José 11-12) ---------- */
 let abiertosA={};
