@@ -489,7 +489,8 @@ let abiertosS={};
 function repartidos(){ const out=[], mover=new Map();   // José 11-12: cada cuota de un plazo cuenta en su mes (1ª, 2ª, 3ª…), pague el día que pague
   (D.plazos||[]).forEach(p=>{ const pg=p.pagadas||[]; if(!pg.length) return; const m0=mesDe(pg[0].fecha);
     pg.forEach((q,k)=>{ const mv=D.movs.find(m=>m.tipo==="gasto"&&m.fecha===q.fecha&&Math.abs(m.importe-q.imp)<0.01&&!mover.has(m)); if(mv) mover.set(mv,sumaMes(m0,k)+"-01"); }); });
-  D.movs.forEach(m0=>{ const m=mover.has(m0)?Object.assign({},m0,{fecha:mover.get(m0)}):m0; const n=+m.meses||0;
+  const PER=D.periodo||{"Agua":2,"Escalera":3};   // José 11-12: recibos bimestrales/trimestrales se prorratean desde el mes en que llegan
+  D.movs.forEach(m0=>{ const m=mover.has(m0)?Object.assign({},m0,{fecha:mover.get(m0)}):m0; const n=+m.meses||(m.tipo==="gasto"?+PER[m.categoria]||0:0);
   if(m.tipo==="gasto"&&n>1){ const base=Math.round(m.importe/n*100)/100;
     for(let k=0;k<n;k++){ const ym=sumaMes(mesDe(m.fecha),k), d=Math.min(+m.fecha.slice(8,10),diasMes(ym));
       out.push(Object.assign({},m,{importe:k===n-1?Math.round((m.importe-base*(n-1))*100)/100:base,fecha:ym+"-"+String(d).padStart(2,"0"),virt:true})); } }
