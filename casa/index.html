@@ -570,18 +570,18 @@ function graficaAnioS(a){ const {O}=presuMesS(a+"-01"), Oa=O*12, da=diasAnioS(a)
   s+=`<line x1="${X(0)}" y1="${Y(0)}" x2="${X(fin)}" y2="${Y(pres(fin))}" stroke="#9aa3b5" stroke-width="3.5" stroke-dasharray="10 8"/>`;
   if(co>0&&co<da) s+=`<line x1="${X(co)}" x2="${X(co)}" y1="${T}" y2="${T+ph}" stroke="var(--texto)" stroke-width="1.5" stroke-dasharray="4 5" opacity=".7"/><text x="${X(co)+6}" y="${T+16}" style="font-weight:700">hoy</text>`;
   s+=`<rect x="${L}" y="${T}" width="${pw}" height="${ph}" fill="transparent" style="cursor:crosshair" onmousemove="verPuntoS(evt)" onmouseleave="document.getElementById('spcur').style.display='none'"/>`;
-  s+=`<g id="spcur" style="display:none;pointer-events:none"><line id="spcl" y1="${T}" y2="${T+ph}" stroke="var(--texto)" stroke-width="1.2"/><circle id="spcp" r="8" fill="#9aa3b5" stroke="#fff" stroke-width="2"/><circle id="spcr" r="8" fill="var(--rojo)" stroke="#fff" stroke-width="2"/><rect id="spcb" width="230" height="112" rx="10" fill="#1d2433" opacity=".93"/><text id="spct" fill="#fff" style="font-size:16px"></text></g>`;
+  s+=`<g id="spcur" style="display:none;pointer-events:none"><line id="spcl" y1="${T}" y2="${T+ph}" stroke="var(--texto)" stroke-width="1.2"/><circle id="spcp" r="8" fill="#9aa3b5" stroke="#fff" stroke-width="2"/><circle id="spcr" r="8" fill="var(--rojo)" stroke="#fff" stroke-width="2"/><rect id="spcb" width="370" height="168" rx="10" fill="#1d2433" opacity=".93"/><text id="spct" fill="#fff" style="font-size:28px"></text></g>`;
   GRAF_S={a,Oa,da,co,fin,real,L,T,pw,ph,top};
   return `<div class="tarjeta"><h2>Lo que oscila <span class="suave" style="font-weight:400;font-size:.75em">· de enero a hoy</span></h2><div class="sub">Tocaban <b>${eur(pres(co))}</b> · gastado <b>${eur(real[co]||0)}</b> · presupuesto del año ${eur(Oa)}</div>
-    <div class="graf"><style>#spsvg text{font-size:24px}</style><svg id="spsvg" viewBox="0 0 ${W} ${H}" role="img" style="font-size:24px">${s}</svg></div>
+    <div class="graf"><style>#spsvg text{font-size:24px} #spsvg #spct{fill:#fff;font-size:28px}</style><svg id="spsvg" viewBox="0 0 ${W} ${H}" role="img" style="font-size:24px">${s}</svg></div>
     <div class="sub">Gris: presupuesto repartido por días · rojo: gasto real · <span class="mas">verde</span> = a favor, <span class="menos">rojo</span> = en contra. 🖱️ Pasa el ratón por la gráfica para ver cada día.</div></div>`; }
 function verPuntoS(e){ const g=GRAF_S, svg=document.getElementById("spsvg"); if(!g||!svg) return; const p=svg.createSVGPoint(); p.x=e.clientX; p.y=e.clientY; const q=p.matrixTransform(svg.getScreenCTM().inverse());
   const d=Math.max(0,Math.min(g.co,Math.round((q.x-g.L)/g.pw*g.fin))), x=g.L+d/g.fin*g.pw, pr=g.Oa*d/g.da, re=g.real[d]||0, df=pr-re, Y=v=>g.T+g.ph-v/g.top*g.ph;
   const f=new Date(+g.a,0,d||1), et=f.getDate()+" de "+MESES_S[f.getMonth()];
   const cl=document.getElementById("spcl"); cl.setAttribute("x1",x); cl.setAttribute("x2",x);
   document.getElementById("spcp").setAttribute("cx",x); document.getElementById("spcp").setAttribute("cy",Y(pr)); document.getElementById("spcr").setAttribute("cx",x); document.getElementById("spcr").setAttribute("cy",Y(re));
-  const bx=(x+250>g.L+g.pw)?x-244:x+14, by=g.T+8; const b=document.getElementById("spcb"); b.setAttribute("x",bx); b.setAttribute("y",by);
-  document.getElementById("spct").innerHTML=`<tspan x="${bx+14}" y="${by+26}" font-weight="700">${et}</tspan><tspan x="${bx+14}" y="${by+50}">Tocaban: ${eur(pr)}</tspan><tspan x="${bx+14}" y="${by+73}">Gastado: ${eur(re)}</tspan><tspan x="${bx+14}" y="${by+98}" font-weight="700" fill="${df>=0?"#5fe0a6":"#ff8a9e"}">${df>=0?"A favor ":"En contra "}${eur(Math.abs(df))}</tspan>`;
+  const bx=(x+390>g.L+g.pw)?x-384:x+14, by=g.T+8; const b=document.getElementById("spcb"); b.setAttribute("x",bx); b.setAttribute("y",by);
+  document.getElementById("spct").innerHTML=`<tspan x="${bx+14}" y="${by+38}" font-weight="700">${et}</tspan><tspan x="${bx+14}" y="${by+76}">Tocaban: ${eur(pr)}</tspan><tspan x="${bx+14}" y="${by+112}">Gastado: ${eur(re)}</tspan><tspan x="${bx+14}" y="${by+150}" font-weight="700" fill="${df>=0?"#5fe0a6":"#ff8a9e"}">${df>=0?"A favor ":"En contra "}${eur(Math.abs(df))}</tspan>`;
   document.getElementById("spcur").style.display=""; }
 
 function fijosMesS(ym){ const a=ym.slice(0,4), mn=+ym.slice(5,7), fj=fijosAnio(a);
