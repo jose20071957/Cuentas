@@ -221,8 +221,10 @@ const enMetas = id => (D.metas||[]).reduce((s,mt)=>s+(mt.aportes||[]).filter(a=>
 const saldoTotal = () => D.cuentas.reduce((s,c)=>s+saldoCuenta(c.id),0);
 const delMes = ym => D.movs.filter(m=>mesDe(m.fecha)===ym);
 const delAnio = a => D.movs.filter(m=>m.fecha.slice(0,4)===String(a));
-const total = (arr,t) => arr.filter(m=>m.tipo===t).reduce((s,m)=>s+m.importe,0);
-function porCategoria(arr,tipo){ const t={}; arr.filter(m=>m.tipo===tipo).forEach(m=>{t[m.categoria]=(t[m.categoria]||0)+m.importe;}); return Object.entries(t).map(([c,v])=>({c,v})).sort((a,b)=>b.v-a.v); }
+const NG = () => D.noGasto || (D.noGasto = {"Deuda con mamá":true});   // categorías que NO cuentan como gasto (deudas, traspasos, ahorro)
+const cuenta_ = m => !(m.tipo==="gasto" && NG()[m.categoria]);
+const total = (arr,t) => arr.filter(m=>m.tipo===t && cuenta_(m)).reduce((s,m)=>s+m.importe,0);
+function porCategoria(arr,tipo){ const t={}; arr.filter(m=>m.tipo===tipo && cuenta_(m)).forEach(m=>{t[m.categoria]=(t[m.categoria]||0)+m.importe;}); return Object.entries(t).map(([c,v])=>({c,v})).sort((a,b)=>b.v-a.v); }
 
 let vista="panel", modo="mes", mesSel=mesDe(hoyISO()), anioSel=new Date().getFullYear(), evo="diario";
 let fBusca="", fTipo="todos", fCat="todas", fOrden="recientes";
@@ -302,7 +304,7 @@ function kpi(et,val,cls,pie,ico,fondo,extra=""){ return `<div class="tarjeta kpi
 function mensual(){
   const ym=mesSel, m=delMes(ym), ant=delMes(sumaMes(ym,-1));
   const ing=total(m,"ingreso"), gas=total(m,"gasto"), ingA=total(ant,"ingreso"), gasA=total(ant,"gasto"), bal=ing-gas;
-  const nI=m.filter(x=>x.tipo==="ingreso").length, nG=m.filter(x=>x.tipo==="gasto").length;
+  const nI=m.filter(x=>x.tipo==="ingreso").length, nG=m.filter(x=>x.tipo==="gasto"&&cuenta_(x)).length;
   let modoAh="pct"; try{ modoAh=localStorage.getItem(CLAVE_AHORRO)||"pct"; }catch(e){}
   const tasa=ing>0?bal/ing*100:0;
   const ah = modoAh==="pct" ? (ing>0?tasa.toLocaleString("es-ES",{maximumFractionDigits:1})+"%":"—") : eur(bal);
@@ -327,7 +329,7 @@ function mensual(){
 function ponAhorro(v){ try{localStorage.setItem(CLAVE_AHORRO,v);}catch(e){} pintar(); }
 function evolucion(ym,m){
   const n=diasMes(ym), dias=[...Array(n)].map((_,i)=>String(i+1)), I=Array(n).fill(0), G=Array(n).fill(0);
-  m.forEach(x=>{ const d=+x.fecha.slice(8,10)-1; if(x.tipo==="ingreso") I[d]+=x.importe; else G[d]+=x.importe; });
+  m.forEach(x=>{ const d=+x.fecha.slice(8,10)-1; if(x.tipo==="ingreso") I[d]+=x.importe; else if(cuenta_(x)) G[d]+=x.importe; });
   if(evo==="diario") return barras(dias,[{v:I,c:"var(--verde)"},{v:G,c:"var(--rojo)"}],{maxG:16,H:estrecho()?250:400,titulo:i=>`Día ${i+1}: entra ${eur(I[i])}, sale ${eur(G[i])}`});
   let a=0,b=0; const AI=I.map(v=>a+=v), AG=G.map(v=>b+=v);
   const hoy=hoyISO(); let corte=n; if(mesDe(hoy)===ym) corte=+hoy.slice(8,10);
@@ -457,6 +459,7 @@ function editCategoria(t,cq){
    <label>Nombre</label><input id="kn" value="${esc(viejo||"")}" required>
    <label>Icono</label><div class="emojis" id="ke">${EMOJIS.map(e=>`<button type="button" class="${e===ico?"on":""}">${e}</button>`).join("")}</div>
    <label>Color</label><div class="colores" id="kc">${COLORES.map(c=>`<button type="button" class="${c===col?"on":""}" style="background:${c}" data-c="${c}"></button>`).join("")}</div>
+   ${t==="gasto"?`<label style="display:flex;gap:10px;align-items:center;margin-top:16px;font-weight:600"><input type="checkbox" id="kng" style="width:22px;height:22px" ${viejo&&NG()[viejo]?"checked":""}> No contar como gasto</label><p class="suave" style="margin-top:4px">Para deudas, traspasos entre cuentas o ahorro: el dinero sale de la cuenta, pero no entra en los gastos, las medias ni las gráficas.</p>`:""}
    <button class="btn ancho" value="ok">Guardar</button>
    ${viejo&&otras.length?`<label style="margin-top:22px">Quitar esta categoría${n?` (tiene ${n} movimiento${n===1?"":"s"}; pásalos a otra)`:""}</label>${n?`<select id="kr">${otras.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join("")}</select>`:""}<button class="btn rojo ancho" value="borrar" formnovalidate>${n?"Pasar los movimientos y quitar":"Quitar categoría"}</button>`:""}`,
    v=>{ if(v==="borrar"){ if(!confirm(`¿Quitar «${viejo}»?`)) return gestionarCategorias(); const dest=n?val("kr"):null;
@@ -466,7 +469,8 @@ function editCategoria(t,cq){
           if(viejo){ D.categorias[t]=D.categorias[t].map(c=>c===viejo?nuevo:c); D.movs.forEach(m=>{ if(m.tipo===t&&m.categoria===viejo) m.categoria=nuevo; });
             if(t==="gasto"&&D.limites[viejo]!==undefined&&nuevo!==viejo){ D.limites[nuevo]=D.limites[viejo]; delete D.limites[viejo]; } delete D.catInfo[t+"|"+viejo]; }
           else D.categorias[t].push(nuevo);
-          D.catInfo[t+"|"+nuevo]={icono:ico,color:col}; }
+          D.catInfo[t+"|"+nuevo]={icono:ico,color:col};
+          if(t==="gasto"){ const ng=document.getElementById("kng"); if(viejo) delete NG()[viejo]; if(ng&&ng.checked) NG()[nuevo]=true; else delete NG()[nuevo]; } }
         guardar(); gestionarCategorias(); });
   document.querySelectorAll("#ke button").forEach(b=>b.onclick=()=>{ ico=b.textContent; document.querySelectorAll("#ke button").forEach(x=>x.classList.toggle("on",x===b)); });
   document.querySelectorAll("#kc button").forEach(b=>b.onclick=()=>{ col=b.dataset.c; document.querySelectorAll("#kc button").forEach(x=>x.classList.toggle("on",x===b)); });
