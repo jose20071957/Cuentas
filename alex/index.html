@@ -103,7 +103,8 @@ function cargar(){ try{ D = JSON.parse(localStorage.getItem(CLAVE)) || null; }ca
 function guardar(){ try{ localStorage.setItem(CLAVE, JSON.stringify(D)); }catch(e){ alert("No se ha podido guardar en este aparato. Haz una copia de seguridad en Ajustes."); } }
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
 
-const saldoCuenta = id => { const c=D.cuentas.find(x=>x.id===id); return (c?+c.inicial:0) + D.movs.filter(m=>m.cuenta===id).reduce((s,m)=>s+(m.tipo==="ingreso"?m.importe:-m.importe),0); };
+const saldoCuenta = id => { const c=D.cuentas.find(x=>x.id===id); return (c?+c.inicial:0) + D.movs.filter(m=>m.cuenta===id).reduce((s,m)=>s+(m.tipo==="ingreso"?m.importe:-m.importe),0) - enMetas(id); };
+const enMetas = id => (D.metas||[]).reduce((s,mt)=>s+(mt.aportes||[]).filter(a=>a.cuenta===id).reduce((t,a)=>t+a.imp,0),0);
 const saldoTotal = () => D.cuentas.reduce((s,c)=>s+saldoCuenta(c.id),0);
 const delMes = ym => D.movs.filter(m=>mesDe(m.fecha)===ym);
 const gastoCat = (ym,cat) => delMes(ym).filter(m=>m.tipo==="gasto"&&m.categoria===cat).reduce((s,m)=>s+m.importe,0);
@@ -195,8 +196,9 @@ function metas(){
   <button class="btn ancho" onclick="nuevaMeta()">Nueva meta</button></div>`;
 }
 function nuevaMeta(){ abrir(`<button class="x" value="x">×</button><h2>Nueva meta</h2><label>¿Para qué ahorras?</label><input id="mn" required><label>¿Cuánto quieres juntar? (€)</label><input id="mo" type="number" inputmode="decimal" min="1" step="0.01" required><button class="btn ancho" value="ok">Guardar</button>`, ()=>{ D.metas.push({id:uid(),nombre:val("mn"),objetivo:+val("mo"),ahorrado:0}); guardar(); metas(); }); }
-function aportar(id){ const m=D.metas.find(x=>x.id===id); abrir(`<button class="x" value="x">×</button><h2>${esc(m.nombre)}</h2><label>¿Cuánto añades? (pon un número negativo para sacar)</label><input id="ma" type="number" inputmode="decimal" step="0.01" required><button class="btn ancho" value="ok">Guardar</button>`, ()=>{ m.ahorrado=Math.max(0,m.ahorrado+(+val("ma")||0)); guardar(); metas(); }); }
-function borrarMeta(id){ if(confirm("¿Quitar esta meta?")){ D.metas=D.metas.filter(x=>x.id!==id); guardar(); metas(); } }
+function aportar(id){ const m=D.metas.find(x=>x.id===id); const ops=D.cuentas.map(c=>`<option value="${c.id}">${esc(c.nombre)} (${eur(saldoCuenta(c.id))})</option>`).join("");
+  abrir(`<button class="x" value="x">×</button><h2>${esc(m.nombre)}</h2><p class="suave" style="margin-top:0">Llevas ${eur(m.ahorrado)} de ${eur(m.objetivo)}.</p><label>¿Qué quieres hacer?</label><select id="mq"><option value="meter">Meter dinero en la meta</option><option value="sacar">Sacar dinero de la meta</option></select><label>¿Cuánto? (€)</label><input id="ma" type="number" inputmode="decimal" min="0.01" step="0.01" required><label>¿De qué cuenta sale o a qué cuenta vuelve?</label><select id="mc">${ops}</select><p class="suave">Al meter, el dinero se resta de esa cuenta. Al sacar, vuelve a la cuenta que elijas.</p><button class="btn ancho" value="ok">Guardar</button>`, ()=>{ let imp=Math.round((+val("ma")||0)*100)/100; if(imp<=0) return; if(val("mq")==="sacar"){ imp=-Math.min(imp,m.ahorrado); if(!imp){ alert("Esta meta no tiene dinero para sacar."); return; } } m.aportes=m.aportes||[]; m.aportes.push({f:hoyISO(),imp,cuenta:val("mc")}); m.ahorrado=Math.max(0,Math.round((m.ahorrado+imp)*100)/100); guardar(); metas(); }); }
+function borrarMeta(id){ const m=D.metas.find(x=>x.id===id); const conCuenta=(m.aportes||[]).reduce((s,a)=>s+a.imp,0); if(confirm(conCuenta>0?`¿Quitar esta meta? Los ${eur(conCuenta)} que metiste desde tus cuentas vuelven a ellas.`:"¿Quitar esta meta?")){ D.metas=D.metas.filter(x=>x.id!==id); guardar(); metas(); } }
 
 function ajustes(){
   V.innerHTML=`<div class="tarjeta"><h2>💾 Copia de seguridad</h2><p class="suave" style="margin-top:0">Tus datos solo están en este aparato. Si borras la app o cambias de móvil, se pierden. Haz una copia de vez en cuando y guárdala donde quieras (correo, Drive, WhatsApp a ti mismo…).</p>
@@ -209,10 +211,11 @@ function ajustes(){
   <div class="tarjeta"><h2>Empezar de cero</h2><p class="suave" style="margin-top:0">Borra todo lo apuntado en este aparato. Haz antes una copia.</p><button class="btn rojo ancho" onclick="borrarTodo()">Borrar todos mis datos</button></div>
   <p class="suave" style="text-align:center">Esta app no necesita internet ni cuenta. Nadie más ve tus datos.</p>`;
 }
+
 function descargar(nombre,texto,tipo){ const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([texto],{type:tipo})); a.download=nombre; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000); }
 async function copia(){
   D.ultimaCopia=new Date().toISOString(); guardar();
-  const nombre=`copia-cuentas-alex-${hoyISO()}.json`, texto=JSON.stringify(D,null,1);
+  const nombre=`copia-cuentas-alex-${hoyISO()}-${new Date().toTimeString().slice(0,5).replace(":","h")}.json`, texto=JSON.stringify(D,null,1);
   const f = new File([texto],nombre,{type:"application/json"});
   if (navigator.canShare && navigator.canShare({files:[f]})) { try{ await navigator.share({files:[f],title:"Copia de mis cuentas"}); ajustes(); return; }catch(e){ if(e.name==="AbortError"){ajustes();return;} } }
   descargar(nombre,texto,"application/json"); ajustes();
