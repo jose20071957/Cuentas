@@ -735,7 +735,7 @@ function mas(){
    <div class="tarjeta"><h2>💾 Copia de seguridad</h2><p class="suave">Tus datos solo están en este aparato. Si borras la app o cambias de móvil, se pierden. Haz una copia de vez en cuando y guárdala donde quieras (correo, Drive, WhatsApp a ti mismo…). Con la misma copia puedes pasar tus datos del móvil al ordenador.</p>
      <p>${D.ultimaCopia?"Última copia: "+new Date(D.ultimaCopia).toLocaleDateString("es-ES"):"Aún no has hecho ninguna copia."}</p>
      <button class="btn ancho" onclick="copia()">Hacer copia de seguridad</button>
-     <label class="btn claro ancho" style="margin-top:12px">Recuperar una copia<input type="file" accept=".json,application/json" class="oculto" onchange="recuperar(this.files[0])"></label>
+     <label class="btn claro ancho" style="margin-top:12px">Recuperar una copia<input type="file" class="oculto" onchange="recuperar(this.files[0])"></label>
      <button class="btn claro ancho" onclick="csv()">Sacar los movimientos a Excel (CSV)</button></div>
    <div class="tarjeta"><h2>Empezar de cero</h2><p class="suave">Borra todo lo apuntado en este aparato. Haz antes una copia.</p><button class="btn rojo ancho" onclick="borrarTodo()">Borrar todos mis datos</button>
      <p class="suave" style="margin-top:22px">Esta app no necesita internet ni cuenta. Nadie más ve tus datos.</p></div>
