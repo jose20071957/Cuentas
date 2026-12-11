@@ -527,7 +527,8 @@ function franjaS(ym){ const b=saldoCuenta("banco"), t=saldoCuenta("tarjeta"), mo
     return `<div class="sp-dato"><div class="sp-et">Aportación de ${esc(a.persona)} · ${nombreMes(ym).split(" ")[0]}</div><div class="sp-va">${eur(pu)} <span class="suave" style="font-size:.6em">de ${eur(a.mensual)}</span></div><div class="sp-fa ${fa>0?"menos":"mas"}">${fa>0?"faltan "+eur(fa):fa<0?"de más "+eur(-fa):"al día ✅"}</div><div class="sp-fa suave">En el año ${eur(pa)} · promedio ${eur(pa/nm)} al mes</div></div>`; }).join("");
   const A=(D.aportes||[]), dif=A.length===2?Math.round((A[1]._pa-A[0]._pa)*100)/100:0;
   return `<div class="tarjeta sp-franja">
-    <div class="sp-dato"><div class="sp-et">🏦 Banco y tarjeta</div><div class="sp-va">${eur(b+t)}</div><div class="sp-fa suave">${t<-0.005?"de ellos, tarjeta por cobrar: "+eur(-t):"tarjeta al día"}</div></div>
+    <div class="sp-dato"><div class="sp-et">🏦 Banco</div><div class="sp-va">${eur(b)}</div></div>
+    <div class="sp-dato"><div class="sp-et">💳 Tarjeta (por cargar)</div><div class="sp-va ${t<-0.005?"menos":""}">${eur(t)}</div><div class="sp-fa ${t<-0.005?"menos":"suave"}">${t<-0.005?"pendiente de cargar en el banco":"al día ✅"}</div></div>
     <div class="sp-dato"><div class="sp-et">👛 Monederito</div><div class="sp-va">${eur(mo)}</div></div>
     <div class="sp-dato"><div class="sp-et">Dinero de casa</div><div class="sp-va sp-azul">${eur(b+t+mo)}</div></div>
     <span class="sp-cargo"><button class="btn claro" onclick="saldosInicio()">📌 Saldos de inicio</button> <button class="btn claro" onclick="cargoTarjeta()">💳 Cargo de la tarjeta</button></span>
