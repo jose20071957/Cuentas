@@ -403,21 +403,22 @@ function seisMeses(ym){
   return barras(ms.map(x=>mesCorto(x)+" "+x.slice(2,4)),[{v:I,c:"var(--verde)"},{v:G,c:"var(--rojo)"}],{maxG:70,clic:i=>`mesSel='${ms[i]}';pintar()`,titulo:i=>`${nombreMes(ms[i])}: entra ${eur(I[i])}, sale ${eur(G[i])}`});
 }
 function presupuestos(ym,m){
-  const mesN=+ym.slice(5,7), gC=c=>m.filter(x=>x.tipo==="gasto"&&x.categoria===c).reduce((s,x)=>s+x.importe,0), gA=c=>D.movs.filter(x=>x.tipo==="gasto"&&x.categoria===c&&x.fecha.slice(0,4)===ym.slice(0,4)&&mesDe(x.fecha)<=ym).reduce((s,x)=>s+x.importe,0);
-  const con=D.categorias.gasto.filter(c=>((limDe(c,ym)||0)>0 || gC(c)>0) && (!D.anuales[c] || +D.anuales[c]===mesN || gC(c)>0));
-  const fila=c=>{ const an=!!D.anuales[c], oc=!!D.ocasionales[c], l=limDe(c,ym)*(an||oc?12:1), g=oc?gA(c):gC(c), p=l?g/l*100:100, i=info("gasto",c);
+  const mesN=+ym.slice(5,7), mR=gastosS(repartidos()).filter(x=>mesDe(x.fecha)===ym), gC=c=>mR.filter(x=>x.categoria===c).reduce((s,x)=>s+x.importe,0), gA=c=>D.movs.filter(x=>x.tipo==="gasto"&&x.categoria===c&&x.fecha.slice(0,4)===ym.slice(0,4)&&mesDe(x.fecha)<=ym).reduce((s,x)=>s+x.importe,0);
+  const con=D.categorias.gasto.filter(c=>c!=="Traspaso" && !esFijoS(c) && !(D.noGasto||{})[c] && ((limDe(c,ym)||0)>0 || gC(c)>0));
+  const fila=c=>{ const an=false, oc=false, l=limDe(c,ym), g=gC(c), p=l?g/l*100:100, i=info("gasto",c);
     return `<div class="pres"><div class="l1"><span>${i.icono}</span><span class="nom">${esc(c)}${an?` <span class="etq-anual">anual · ${nombreMes(ym.slice(0,5)+String(D.anuales[c]).padStart(2,"0")).split(" ")[0]}</span>`:""}${oc?` <span class="etq-anual">en el año</span>`:""}</span><b>${eur(g)}</b><span class="suave">/</span><button class="lim" onclick="ponLimite('${q(c)}')">${eur(l)}</button></div>
      <div class="barra ${p>100?"pasa":p>=80?"cerca":""}"><i style="width:${Math.min(100,p)}%"></i></div>
      <div class="l3"><span class="${p>100?"menos":""}">${l?Math.round(p)+"% usado":"Sin presupuesto este año"}</span><span class="${g>l?"menos":""}">${g>l?"Te pasas "+eur(g-l):"Quedan "+eur(l-g)}</span></div></div>`; };
   const G=(D.grupos||[]), usadas=new Set(); let filas="";
   G.forEach((gr,gi)=>{ const cs=con.filter(c=>gr.cats.includes(c)); if(!cs.length) return; cs.forEach(c=>usadas.add(c));
-    const L=cs.reduce((s,c)=>s+(limDe(c,ym))*(D.anuales[c]||D.ocasionales[c]?12:1),0), Gt=cs.reduce((s,c)=>s+(D.ocasionales[c]?gA(c):gC(c)),0), p=L?Gt/L*100:0, ab=!!abiertos[gi];
+    const L=cs.reduce((s,c)=>s+limDe(c,ym),0), Gt=cs.reduce((s,c)=>s+gC(c),0), p=L?Gt/L*100:0, ab=!!abiertos[gi];
     filas+=`<div class="pres grupo"><div class="l1" onclick="abiertos[${gi}]=!abiertos[${gi}];pintar()" style="cursor:pointer"><span>${gr.icono||"📁"}</span><span class="nom"><b>${esc(gr.nombre)}</b> <span class="suave">${ab?"▴ ocultar":"▾ ver detalle"}</span></span><b>${eur(Gt)}</b><span class="suave">/</span><span>${eur(L)}</span></div>
       <div class="barra ${p>100?"pasa":p>=80?"cerca":""}"><i style="width:${Math.min(100,p)}%"></i></div>
       <div class="l3"><span class="${p>100?"menos":""}">${Math.round(p)}% usado · ${cs.length} conceptos</span><span class="${Gt>L?"menos":""}">${Gt>L?"Te pasas "+eur(Gt-L):"Quedan "+eur(L-Gt)}</span></div>
       ${ab?`<div class="detalle-grupo">${cs.map(fila).join("")}</div>`:""}</div>`; });
   filas+=con.filter(c=>!usadas.has(c)).map(fila).join("");
   const sin=D.categorias.gasto.filter(c=>!con.includes(c));
+  filas+=`<div class="sub" style="margin-top:10px">Aquí, el gasto de cada día: la parte de este mes (el presupuesto del año entre 12). Los recibos fijos y los pagos anuales van aparte, en el «Panel de saldos».</div>`;
   return (filas||`<div class="vacio">Aún no tienes presupuestos.<br>Pon cuánto quieres gastar como mucho en cada cosa.</div>`) +
     (sin.length?`<button class="btn claro ancho" onclick="nuevoLimite()">+ Añadir presupuesto</button>`:"");
 }
@@ -489,11 +490,14 @@ let abiertosS={};
 function repartidos(){ const out=[], mover=new Map();   // José 11-12: cada cuota de un plazo cuenta en su mes (1ª, 2ª, 3ª…), pague el día que pague
   (D.plazos||[]).forEach(p=>{ const pg=p.pagadas||[]; if(!pg.length) return; const m0=mesDe(pg[0].fecha);
     pg.forEach((q,k)=>{ const mv=D.movs.find(m=>m.tipo==="gasto"&&m.fecha===q.fecha&&Math.abs(m.importe-q.imp)<0.01&&!mover.has(m)); if(mv) mover.set(mv,sumaMes(m0,k)+"-01"); }); });
-  const PER=D.periodo||{"Agua":2,"Escalera":3};   // José 11-12: recibos bimestrales/trimestrales se prorratean desde el mes en que llegan
+  const PER=D.periodo||{"Agua":2,"Escalera":3}, PRA=D.prorrateoAnual||{"Vacaciones":["2026"]};   // desde 2027, vacaciones en el mes del gasto   // José 11-12: recibos bimestrales/trimestrales se prorratean desde el mes en que llegan
   D.movs.forEach(m0=>{ const m=mover.has(m0)?Object.assign({},m0,{fecha:mover.get(m0)}):m0; const n=+m.meses||(m.tipo==="gasto"?+PER[m.categoria]||0:0);
   if(m.tipo==="gasto"&&n>1){ const base=Math.round(m.importe/n*100)/100;
     for(let k=0;k<n;k++){ const ym=sumaMes(mesDe(m.fecha),k), d=Math.min(+m.fecha.slice(8,10),diasMes(ym));
       out.push(Object.assign({},m,{importe:k===n-1?Math.round((m.importe-base*(n-1))*100)/100:base,fecha:ym+"-"+String(d).padStart(2,"0"),virt:true})); } }
+  else if(m.tipo==="gasto"&&(PRA[m.categoria]||[]).includes(m.fecha.slice(0,4))){ const y=m.fecha.slice(0,4), base=Math.round(m.importe/12*100)/100;   // José 11-12: Vacaciones de 2026 repartidas en los 12 meses del año
+    for(let k=0;k<12;k++){ const ym=y+"-"+String(k+1).padStart(2,"0"), d=Math.min(+m.fecha.slice(8,10),diasMes(ym));
+      out.push(Object.assign({},m,{importe:k===11?Math.round((m.importe-base*11)*100)/100:base,fecha:ym+"-"+String(d).padStart(2,"0"),virt:true})); } }
   else out.push(m); }); return out; }
 const esAnualS = c => !!(D.anuales||{})[c];
 const RECIBOS_DEF = ["Luz","Agua","Gas","Escalera","Teléfono","Alarma","Seguro Casa","Antonia (limpieza)","Garaje"];
@@ -589,7 +593,7 @@ function graficaAnioS(a){ const {O}=presuMesS(a+"-01"), Oa=O*12, da=diasAnioS(a)
   GRAF_S={a,Oa,da,co,fin,real,L,T,pw,ph,top};
   return `<div class="tarjeta"><h2>Lo que oscila <span class="suave" style="font-weight:400;font-size:.75em">· de enero a hoy</span></h2><div class="sub">Tocaban <b>${eur(pres(co))}</b> · gastado <b>${eur(real[co]||0)}</b> · presupuesto del año ${eur(Oa)}</div>
     <div class="graf"><style>#spsvg text{font-size:24px} #spsvg #spct{fill:#fff;font-size:28px}</style><svg id="spsvg" viewBox="0 0 ${W} ${H}" role="img" style="font-size:24px">${s}</svg></div>
-    <div class="sub">Gris: presupuesto repartido por días · rojo: gasto real · <span class="mas">verde</span> = a favor, <span class="menos">rojo</span> = en contra. 🖱️ Pasa el ratón por la gráfica para ver cada día.</div></div>`; }
+    <div class="sub">Línea gris discontinua: lo que tocaba gastar · línea roja: lo gastado de verdad. La zona entre las dos: <span class="mas">zona verde</span> = vamos gastando menos de lo previsto; <span class="menos">zona roja</span> = vamos gastando más. 🖱️ Pasa el ratón por la gráfica para ver cada día.</div></div>`; }
 function verPuntoS(e){ const g=GRAF_S, svg=document.getElementById("spsvg"); if(!g||!svg) return; const p=svg.createSVGPoint(); p.x=e.clientX; p.y=e.clientY; const q=p.matrixTransform(svg.getScreenCTM().inverse());
   const d=Math.max(0,Math.min(g.co,Math.round((q.x-g.L)/g.pw*g.fin))), x=g.L+d/g.fin*g.pw, pr=g.Oa*d/g.da, re=g.real[d]||0, df=pr-re, Y=v=>g.T+g.ph-v/g.top*g.ph;
   const f=new Date(+g.a,0,d||1), et=f.getDate()+" de "+MESES_S[f.getMonth()];
