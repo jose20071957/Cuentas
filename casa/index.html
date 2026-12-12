@@ -373,9 +373,9 @@ function mensual(){
   V.innerHTML = avisoCopia() + barraVista() + `
   <div class="rej kpis kp4">${kpisMesS(ym,m)}</div>
   <div class="tarjeta" id="movs" style="margin-bottom:18px">${listaMovimientos(ym,delMesTodo(ym))}</div>
-  <div class="rej dos">
-    <div class="tarjeta"><div class="tcab"><div><h2>Gastos por categoría</h2><div class="sub">Distribución del mes seleccionado</div></div></div>${donut(porCategoria(m,"gasto"),"gasto","TOTAL GASTOS")}</div>
-    <div class="tarjeta"><div class="tcab"><div><h2>Presupuesto del gasto de cada día</h2><div class="sub">Este mes · sin recibos ni pagos anuales · pulsa una cifra para cambiarla</div></div></div>${presupuestos(ym,m)}</div>
+  <div class="rej">
+    <div class="tarjeta"><div class="tcab"><div><h2>Gastos por categoría <span class="sp-fecha">(${ym<mesDe(hoyISO())?"mes entero":"a "+hoyISO().split("-").reverse().join("-")})</span></h2><div class="sub">Pulsa un grupo para ver sus conceptos</div></div></div><div class="cats-mes"><div class="tarta-mes">${donut(porCategoria(m,"gasto"),"gasto","TOTAL GASTOS")}</div><div class="cats-tab">${catsMesS(ym)}</div></div></div>
+
   </div>
   ${graficaMesS(ym)}`;
 }
@@ -860,6 +860,24 @@ function anual(){ const a=String(anioSel), ms=[...Array(12)].map((_,i)=>a+"-"+St
       <tr><td><b>Año completo</b></td><td><b>${eur(Pa)}</b></td><td><b>${eur(cierre)}</b> <span class="suave">previsto</span></td><td></td><td class="${clsS(desv)}"><b>${sgn(desv)}</b></td></tr></table></div></div>
   ${presuAnioCaja(a)}`; }
 
+/* José 12-12: «Gastos por categoría» del mes: todos los grupos; al pulsar, sus conceptos; presupuesto hasta hoy, gastado, diferencia y % */
+let abiertosC={};
+function catsMesS(ym){ const T=limTab(ym), fr=fraccionMesS(ym), hm=mesDe(hoyISO()), a=ym.slice(0,4), mn=+ym.slice(5,7), fj=fijosAnio(a);
+  const G=gastosS(repartidos()).filter(m=>mesDe(m.fecha)===ym), gC=c=>G.filter(m=>m.categoria===c).reduce((s,m)=>s+m.importe,0);
+  const pC=c=>{ if(ym>hm) return 0; if(esAnualS(c)){ const x=fj.find(z=>z.c===c&&z.mes===mn); return x&&x.est==="pag"?x.prev:0; }
+    if(esReciboS(c)) return ym<hm||gC(c)>0 ? (+T[c]||0) : 0; return (+T[c]||0)*fr; };
+  const pct=(p,g)=>{ if(p<=0) return g>0?"—":""; const d=g-p; return (d>0.005?"+":d<-0.005?"−":"")+(Math.abs(d)/p*100).toLocaleString("es-ES",{maximumFractionDigits:1})+" %"; };
+  const fila=(nom,p,g,cl,extra)=>{ const d=p-g; return `<tr class="${cl||""}" ${extra||""}><td>${nom}</td><td class="suave">${eur(p)}</td><td>${eur(g)}</td><td class="${clsS(d)}"><b>${sgn(d)}</b></td><td class="${clsS(d)} sp-pc">${pct(p,g)}</td></tr>`; };
+  const vis=c=>!(D.retiradas||{})[c]||gC(c)>0||(+T[c]||0)>0;
+  let h="", tp=0, tg=0; const usadas=new Set();
+  (D.grupos||[]).forEach((g,gi)=>{ const cs=g.cats.filter(c=>D.categorias.gasto.includes(c)&&vis(c)); if(!cs.length) return; cs.forEach(c=>usadas.add(c));
+    const p=cs.reduce((s,c)=>s+pC(c),0), ga=cs.reduce((s,c)=>s+gC(c),0); tp+=p; tg+=ga; const ab=!!abiertosC[gi];
+    h+=fila(`${g.icono||"📁"} ${esc(g.nombre)} <span class="suave sp-ver">${ab?"▴":"▾"}</span>`,p,ga,"sp-grupo",`onclick="abiertosC[${gi}]=!abiertosC[${gi}];pintar()"`);
+    if(ab) cs.forEach(c=>{ h+=fila(`<span class="sp-sub">${info("gasto",c).icono} ${esc(c)}</span>`,pC(c),gC(c),"sp-det"); }); });
+  [...new Set(G.map(m=>m.categoria))].filter(c=>!usadas.has(c)).forEach(c=>{ const p=pC(c), ga=gC(c); tp+=p; tg+=ga; h+=fila(`${info("gasto",c).icono} ${esc(c)}`,p,ga); });
+  const d=tp-tg;
+  return `<table class="sp-tab sp-cats"><tr class="suave"><td></td><td>Presup. a hoy</td><td>Gastado</td><td>Diferencia</td><td>%</td></tr>${h}<tr class="sp-tot"><td>Total</td><td>${eur(tp)}</td><td>${eur(tg)}</td><td class="${clsS(d)}">${sgn(d)}</td><td class="${clsS(d)} sp-pc">${pct(tp,tg)}</td></tr></table>`; }
+(()=>{ const st=document.createElement('style'); st.textContent='.tarta-mes .leyenda{display:none}.tarta-mes .donut{justify-content:center}.cats-mes{display:flex;gap:28px;align-items:flex-start;flex-wrap:wrap}.tarta-mes{flex:0 0 240px}.cats-tab{flex:1 1 520px;min-width:0}.sp-cats td:not(:first-child){text-align:right;white-space:nowrap}.sp-cats .sp-pc{font-size:.85em;font-weight:700}.sp-cats td{padding:7px 4px}'; document.head.appendChild(st); })();
 /* ---------- APORTACIONES ---------- */
 function aportesHtml(ym){ const L=(D.aportes||[]);
   return L.map(a=>{ const pu=D.movs.filter(m=>m.persona===a.persona&&(m.tipo==="ingreso"||m.categoria==="A cuenta de "+a.persona)&&mesDe(m.fecha)===ym).reduce((s,m)=>s+(m.tipo==="ingreso"?m.importe:-m.importe),0), falta=Math.round((a.mensual-pu)*100)/100, pc=a.mensual?Math.min(100,pu/a.mensual*100):0;
