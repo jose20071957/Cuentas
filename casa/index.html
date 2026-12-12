@@ -356,7 +356,7 @@ function barraVista(){
 function avisoCopia(){ return avisoCopia0(); }
 function avisoCopia0(){
   const dias = D.ultimaCopia ? Math.floor((Date.now()-new Date(D.ultimaCopia))/864e5) : null;
-  if (!D.movs.length || (dias!==null && dias<30)) return "";
+  if (!D.movs.length || (dias!==null && dias<7)) return "";
   return `<div class="aviso">💾 ${dias===null?"Aún no has hecho ninguna copia de seguridad.":"Hace "+dias+" días de tu última copia."} <a href="#" onclick="ir('mas');return false">Hazla en «Más»</a>.</div>`;
 }
 function kpi(et,val,cls,pie,ico,fondo,extra=""){ return `<div class="tarjeta kpi"><div style="display:flex;justify-content:space-between;align-items:center"><span class="et">${et}</span>${ico?`<span class="ico" style="background:${fondo}">${ico}</span>`:extra}</div><div class="val ${cls}">${val}</div><div class="pie">${pie}</div></div>`; }
@@ -956,7 +956,7 @@ function aportar(id){ const m=D.metas.find(x=>x.id===id); const ops=D.cuentas.ma
 function borrarMeta(id){ const m=D.metas.find(x=>x.id===id); const conCuenta=(m.aportes||[]).reduce((s,a)=>s+a.imp,0); if(confirm(conCuenta>0?`¿Quitar esta meta? Los ${eur(conCuenta)} que metiste desde tus cuentas vuelven a ellas.`:"¿Quitar esta meta?")){ D.metas=D.metas.filter(x=>x.id!==id); guardar(); pintar(); } }function descargar(nombre,texto,tipo){ const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([texto],{type:tipo})); a.download=nombre; document.body.appendChild(a); a.click(); setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000); }
 async function copia(){
   D.ultimaCopia=new Date().toISOString(); guardar();
-  const nombre=`copia-casa-papa-${hoyISO()}-${new Date().toTimeString().slice(0,5).replace(":","h")}.json`, texto=JSON.stringify(D,null,1);
+  const nombre=`copia-cuentas-casa-${hoyISO()}-${new Date().toTimeString().slice(0,5).replace(":","h")}.json`, texto=JSON.stringify(D,null,1);
   const f=new File([texto],nombre,{type:"application/json"});
   if (navigator.canShare && navigator.canShare({files:[f]})) { try{ await navigator.share({files:[f],title:"Copia de mis cuentas"}); pintar(); return; }catch(e){ if(e.name==="AbortError"){pintar();return;} } }
   descargar(nombre,texto,"application/json"); pintar();
