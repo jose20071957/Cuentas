@@ -940,6 +940,9 @@ function listaConceptoS(){ const mt=document.getElementById("mt"), mc=document.g
 new MutationObserver(()=>{ const mt=document.getElementById("mt"); if(mt&&!mt._lc){ mt._lc=1; listaConceptoS(); } }).observe(document.documentElement,{childList:true,subtree:true});
 (()=>{ const st=document.createElement('style'); st.textContent='.mes-dos{align-items:stretch!important}.mes-dos .cats-tab{max-height:270px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#94a3b8 transparent;border-bottom:1px solid var(--linea)}.mes-dos .cats-tab thead th{position:sticky;top:0;background:var(--tarjeta,#fff);z-index:1}'; document.head.appendChild(st); })();
 
+/* José 12-12: ENTER en una ventana GUARDA (antes cerraba sin guardar porque el primer botón era la ×) */
+document.addEventListener("keydown",e=>{ if(e.key!=="Enter"||e.isComposing) return; const el=e.target; const dlg=el&&el.closest&&el.closest("dialog"); if(!dlg) return;
+  if(el.tagName==="TEXTAREA"||el.tagName==="BUTTON") return; const ok=dlg.querySelector('button[value="ok"]'); if(!ok) return; e.preventDefault(); ok.click(); },true);
 /* ---------- APORTACIONES ---------- */
 function aportesHtml(ym){ const L=(D.aportes||[]);
   return L.map(a=>{ const pu=D.movs.filter(m=>m.persona===a.persona&&(m.tipo==="ingreso"||m.categoria==="A cuenta de "+a.persona)&&mesDe(m.fecha)===ym).reduce((s,m)=>s+(m.tipo==="ingreso"?m.importe:-m.importe),0), falta=Math.round((a.mensual-pu)*100)/100, pc=a.mensual?Math.min(100,pu/a.mensual*100):0;
