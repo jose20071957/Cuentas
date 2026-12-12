@@ -233,7 +233,7 @@ function borrarTodo(){ if(confirm("¿Seguro? Se borra TODO lo apuntado en este a
 const dlg=document.getElementById("dlg"), frm=document.getElementById("frm");
 const val=id=>document.getElementById(id).value;
 let alCerrar=null;
-function abrir(html,fn){ frm.innerHTML=html; alCerrar=fn; dlg.showModal(); const p=frm.querySelector("input:not([type=hidden]),select"); if(p) setTimeout(()=>p.focus(),50); }
+function abrir(html,fn){ frm.innerHTML=html; frm.querySelectorAll("button.x").forEach(b=>b.formNoValidate=true); if(frm.querySelector("button[value=ok]")) frm.insertAdjacentHTML("beforeend",`<button class="btn claro ancho" value="x" formnovalidate style="margin-top:10px">Cancelar</button>`); alCerrar=fn; dlg.showModal(); const p=frm.querySelector("input:not([type=hidden]),select"); if(p) setTimeout(()=>p.focus(),50); }
 frm.addEventListener("submit",e=>{ const v=e.submitter?e.submitter.value:"ok"; if(v==="x"){ return; } if(v==="ok" && !frm.checkValidity()){ e.preventDefault(); frm.reportValidity(); return; } if(alCerrar) alCerrar(v); });
 
 function editar(id){
@@ -333,5 +333,7 @@ foto=fotoDe(D); marcar();
 })();
 
 </script>
-</body>
+<script>/* José 12-12: ENTER en una ventana GUARDA (antes no dejaba salir) */
+document.addEventListener("keydown",e=>{ if(e.key!=="Enter"||e.isComposing) return; const el=e.target, d=el&&el.closest&&el.closest("dialog"); if(!d) return;
+  if(el.tagName==="TEXTAREA"||el.tagName==="BUTTON") return; const ok=d.querySelector('button[value="ok"]'); if(!ok) return; e.preventDefault(); ok.click(); },true);</script></body>
 </html>
