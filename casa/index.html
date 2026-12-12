@@ -613,7 +613,7 @@ function fijosAnioS(a){ const fj=fijosAnio(a), pr=fj.reduce((s,x)=>s+x.prev,0), 
     <tr class="sp-tot"><td>Total</td><td></td><td>${eur(pr)}</td><td>pagado ${eur(pg)} · falta ${eur(falta)}</td><td class="${clsS(d)}">${sgn(d)}</td></tr></table></div>`; }
 
 function saldos(){ migrarS(); migrarCasaS(); const ym=mesSel, a=ym.slice(0,4);
-  V.innerHTML = avisoCopia() + barraVista() + franjaS(ym) + `<div class="sp-rej">${furgoHtml()}${plazosHtml()}</div>`; }
+  V.innerHTML = avisoCopia() + barraVista() + franjaS(ym) + `<div class="sp-rej">${avisoMesS(ym)}${furgoHtml()}${plazosHtml()}</div>`; }
 
 function cargoTarjeta(){ const debe=Math.max(0,Math.round(-saldoCuenta("tarjeta")*100)/100);
   abrir(`<button class="x" value="x">×</button><h2>💳 Cargo de la tarjeta</h2><p class="suave">Lo que el banco ha cobrado de la tarjeta. Ya viene escrito lo que se debe; si el banco cobró otra cifra, cámbiala.</p>
@@ -891,6 +891,24 @@ function totalesS(ym,a){ const hm=mesDe(hoyISO()), tm=tocMesS(ym), gm=tm.gD+tm.g
   const fV=hoyISO().split("-").reverse().join("-"), caja=(tit,p,g,ico,fondo)=>{ const d=p-g; return kpi(tit,"","",`<table class="sp-suma"><tr><td>Presupuesto</td><td>${eur(p)}</td></tr><tr><td>Gastado</td><td>${eur(g)}</td></tr><tr class="sp-sumat"><td>Diferencia${p>0?` <span class="sp-pct">${d<0?"+":"−"}${(Math.abs(d)/p*100).toLocaleString("es-ES",{maximumFractionDigits:1})} %</span>`:""}</td><td class="${clsS(d)}">${sgn(d)}</td></tr></table>`,ico,fondo); };
   return `<div class="rej kpis kp4 tot-dash">${caja(`${(m0=>m0[0].toUpperCase()+m0.slice(1))(nombreMes(ym).split(" ")[0])} <span class="sp-fecha">(${ym<hm?"mes entero":"a "+fV})</span>`,tm.toc,gm,"🗓️","var(--acento2)")}${caja(`Año ${a} <span class="sp-fecha">(a ${a<hm.slice(0,4)?"31-12-"+a:fV})</span>`,ta,ga,"📅","var(--acento2)")}</div>`; }
 (()=>{ const st=document.createElement('style'); st.textContent='.tot-dash{grid-template-columns:repeat(2,minmax(0,1fr))!important;margin-bottom:18px}@media(max-width:900px){.tot-dash{grid-template-columns:1fr!important}}.tot-dash .et{text-transform:none}'; document.head.appendChild(st); })();
+/* José 12-12: aviso de los pagos que vienen este mes: cargo anterior y día aproximado de llegada */
+function avisoMesS(ym){ const a=ym.slice(0,4), nm=+ym.slice(5,7), hoy=hoyISO(), PER=D.periodo||{"Agua":2,"Escalera":3};
+  const R=D.movs.filter(m=>m.tipo==="gasto"&&cuenta_(m)), lista=c=>R.filter(m=>m.categoria===c&&mesDe(m.fecha)<=ym).sort((x,y)=>x.fecha<y.fecha?-1:1), F=[];
+  D.categorias.gasto.forEach(c=>{ if(!esFijoS(c)||(!esAnualS(c)&&!((+PER[c]||1)>1))) return;   /* solo los no mensuales y los anuales */ const L=lista(c), aqui=L.filter(m=>mesDe(m.fecha)===ym), antes=L.filter(m=>mesDe(m.fecha)<ym), ul=antes[antes.length-1];
+    let viene=false;
+    if(esAnualS(c)) viene=+D.anuales[c]===nm;
+    else { const n=+PER[c]||1; viene=aqui.length>0||(ul&&sumaMes(mesDe(ul.fecha),n)<=ym); }
+    if(!viene) return; const dia=ul?+ul.fecha.slice(8,10):aqui.length?+aqui[0].fecha.slice(8,10):0, pag=aqui.length?aqui.reduce((s,m)=>s+m.importe,0):null;
+    F.push({c,dia,ul,pag,fp:aqui.length?aqui[aqui.length-1].fecha:null}); });
+  if(!F.length) return ""; F.sort((x,y)=>(x.pag!==null)-(y.pag!==null)||x.dia-y.dia);
+  const dHoy=ym===mesDe(hoy)?+hoy.slice(8,10):ym<mesDe(hoy)?99:0; let pend=0, npend=0;
+  const filas=F.map(f=>{ const est=f.pag!==null?`<span class="mas">✅ llegó el ${fF(f.fp)} · <b>${eur(f.pag)}</b></span>`:(f.dia&&f.dia<dHoy?`<span class="menos"><b>⚠️ aún no ha llegado</b></span>`:`<span class="menos"><b>⏳ pendiente</b></span>`);
+    if(f.pag===null){ npend++; pend+=f.ul?f.ul.importe:0; }
+    return `<tr><td>${info("gasto",f.c).icono} ${esc(f.c)}</td><td>${f.ul?`${fF(f.ul.fecha)} · <b>${eur(f.ul.importe)}</b>`:`<span class="suave">—</span>`}</td><td class="suave">${f.dia?"hacia el día "+f.dia:"—"}</td><td>${est}</td></tr>`; }).join("");
+  return `<div class="tarjeta" style="grid-column:1/-1"><h2>📬 Pagos que vienen este mes · ${nombreMes(ym).split(" ")[0]}</h2><div class="sub">Pagos que no llegan cada mes (cada 2 o 3 meses, o una vez al año) y que tocan este mes. «Llega» = el mismo día que el cargo anterior, más o menos.</div>
+  <div class="tabla-env"><table class="sp-tab aviso-mes"><thead><tr><th>Pago</th><th>Cargo anterior</th><th>Llega</th><th>Este mes</th></tr></thead><tbody>${filas}</tbody>
+  <tfoot><tr class="sp-sumat"><td colspan="3">${npend?`Por llegar (${npend} ${npend>1?"pagos":"pago"}, según el cargo anterior)`:"Todo llegado"}</td><td>${npend?`<b class="menos">${eur(pend)}</b>`:"✅"}</td></tr></tfoot></table></div></div>`; }
+(()=>{ const st=document.createElement('style'); st.textContent='.aviso-mes{width:100%;border-collapse:collapse}.aviso-mes th{text-align:left;font-size:12px;color:var(--suave);font-weight:700;padding:6px 8px;border-bottom:1px solid var(--linea)}.aviso-mes td{padding:9px 8px;border-bottom:1px solid var(--linea)}.aviso-mes tfoot td{border-top:2px solid #334155;border-bottom:0;font-weight:800;font-size:1rem}.aviso-mes td:last-child,.aviso-mes th:last-child{text-align:right}'; document.head.appendChild(st); })();
 /* ---------- APORTACIONES ---------- */
 function aportesHtml(ym){ const L=(D.aportes||[]);
   return L.map(a=>{ const pu=D.movs.filter(m=>m.persona===a.persona&&(m.tipo==="ingreso"||m.categoria==="A cuenta de "+a.persona)&&mesDe(m.fecha)===ym).reduce((s,m)=>s+(m.tipo==="ingreso"?m.importe:-m.importe),0), falta=Math.round((a.mensual-pu)*100)/100, pc=a.mensual?Math.min(100,pu/a.mensual*100):0;
