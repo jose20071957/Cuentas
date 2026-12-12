@@ -927,6 +927,17 @@ function autoCopiaS(){ try{ if(!D||!D.movs||!D.movs.length) return; if(matchMedi
   descargar(`copia-cuentas-casa-${hoyISO()}-${new Date().toTimeString().slice(0,5).replace(":","h")}.json`,JSON.stringify(D,null,1),"application/json");
   if(typeof pintar==="function") pintar(); }catch(e){} }
 window.addEventListener("load",()=>setTimeout(autoCopiaS,2500));
+/* José 12-12: en el apunte fuera «¿Te lo devuelven?» e «Inmueble» (son de la app personal) y Concepto con LISTA de los ya usados en esa categoría */
+(()=>{ const st=document.createElement('style'); st.textContent='label:has(+ #md),#md,label:has(+ #mn3),#mn3{display:none!important}'; document.head.appendChild(st); })();
+function conceptosDeS(cat){ const cuenta={}, forma={};
+  (D.movs||[]).forEach(m=>{ if(m.categoria!==cat||!m.concepto) return; const c=String(m.concepto).trim(); if(!c||c.toLowerCase()===String(cat).toLowerCase()||/^gastos de /i.test(c)) return; const k=c.toLowerCase(); cuenta[k]=(cuenta[k]||0)+1; forma[k]=forma[k]||{}; forma[k][c]=(forma[k][c]||0)+1; });
+  return Object.keys(cuenta).sort((a,b)=>cuenta[b]-cuenta[a]||a.localeCompare(b,"es")).map(k=>Object.keys(forma[k]).sort((a,b)=>forma[k][b]-forma[k][a])[0]); }
+function listaConceptoS(){ const mt=document.getElementById("mt"), mc=document.getElementById("mc"); if(!mt||!mc) return;
+  let dl=document.getElementById("dl-mt"); if(!dl){ dl=document.createElement("datalist"); dl.id="dl-mt"; document.body.appendChild(dl); }
+  mt.setAttribute("list","dl-mt"); mt.setAttribute("autocomplete","off");
+  const poner=()=>{ dl.innerHTML=conceptosDeS(mc.value).slice(0,60).map(c=>`<option value="${esc(c)}">`).join(""); };
+  if(!mc._lc){ mc._lc=1; mc.addEventListener("change",poner); } poner(); }
+new MutationObserver(()=>{ const mt=document.getElementById("mt"); if(mt&&!mt._lc){ mt._lc=1; listaConceptoS(); } }).observe(document.documentElement,{childList:true,subtree:true});
 /* ---------- APORTACIONES ---------- */
 function aportesHtml(ym){ const L=(D.aportes||[]);
   return L.map(a=>{ const pu=D.movs.filter(m=>m.persona===a.persona&&(m.tipo==="ingreso"||m.categoria==="A cuenta de "+a.persona)&&mesDe(m.fecha)===ym).reduce((s,m)=>s+(m.tipo==="ingreso"?m.importe:-m.importe),0), falta=Math.round((a.mensual-pu)*100)/100, pc=a.mensual?Math.min(100,pu/a.mensual*100):0;
