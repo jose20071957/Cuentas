@@ -825,9 +825,14 @@ function catsFiltroS(base,sel){ const usadas=new Set(base.map(x=>x.categoria)); 
 /* VISTA ANUAL = examen del año: contabilizado hasta hoy, pendiente hasta el 31-12, cierre previsto y desviación */
 function anual(){ const a=String(anioSel), ms=[...Array(12)].map((_,i)=>a+"-"+String(i+1).padStart(2,"0")), hm=mesDe(hoyISO());
   const M=ms.map(tocMesS), gasM=M.map((t,i)=>ms[i]>hm?0:t.gD+t.gR+t.gA), tocM=M.map(t=>t.toc);
-  const sum=f=>M.reduce((s,t,i)=>s+f(t,i),0), cD=sum((t,i)=>ms[i]>hm?0:t.gD), cR=sum((t,i)=>ms[i]>hm?0:t.gR), cA=sum((t,i)=>ms[i]>hm?0:t.gA), contab=cD+cR+cA;
-  const Pa=sum(t=>t.pres), Pd=sum(t=>t.O), Pr=sum(t=>t.R), Pan=sum(t=>t.aP), tD=sum(t=>t.dT), tR=sum(t=>t.rT), tA=sum(t=>t.aT), tocHoy=tD+tR+tA;
-  let pD=Pd-tD, pR=Pr-tR, pA=Pan-tA, pend=pD+pR+pA, cierre=contab+pend, desv=Pa-cierre;
+  const sum=f=>M.reduce((s,t,i)=>s+f(t,i),0); let cD=sum((t,i)=>ms[i]>hm?0:t.gD), cR=sum((t,i)=>ms[i]>hm?0:t.gR), cA=sum((t,i)=>ms[i]>hm?0:t.gA), contab=cD+cR+cA;
+  let Pa=sum(t=>t.pres), Pd=sum(t=>t.O), Pr=sum(t=>t.R), Pan=sum(t=>t.aP), tD=sum(t=>t.dT), tR=sum(t=>t.rT), tA=sum(t=>t.aT), tocHoy=tD+tR+tA;
+  /* José 12-12: «Recibos prorrateados» = SOLO los que no llegan cada mes (agua, escalera…); los recibos mensuales van con el gasto diario y mensual. Totales iguales. */
+  { const PERx=D.periodo||{"Agua":2,"Escalera":3}, esPr=c=>esReciboS(c)&&(+PERx[c]||1)>1; let xP=0,xT=0,xC=0;
+    ms.forEach(ym=>{ const T=limTab(ym), G=gastosS(repartidos()).filter(x=>mesDe(x.fecha)===ym);
+      Object.keys(T).filter(esPr).forEach(c=>{ const v=+T[c]||0; xP+=v; if(ym<hm) xT+=v; else if(ym===hm&&G.some(x=>x.categoria===c)) xT+=v; });
+      if(ym<=hm) xC+=G.filter(x=>esPr(x.categoria)).reduce((s,x)=>s+x.importe,0); });
+    Pd+=Pr-xP; Pr=xP; tD+=tR-xT; tR=xT; cD+=cR-xC; cR=xC; }  let pD=Pd-tD, pR=Pr-tR, pA=Pan-tA, pend=pD+pR+pA, cierre=contab+pend, desv=Pa-cierre;
   const mE=sum(t=>t.fr), desvP=desv; if(mE>0&&mE<12){ cierre=contab+(contab-cA)/mE*(12-mE)+pA; desv=Pa-cierre; }
   const ap=aportP(f=>f.slice(0,4)===a), sob=ap.tot-contab;
   const empezado=a<=hm.slice(0,4), fin=a<hm.slice(0,4), fV=fin?"31-12-"+a:hoyISO().split("-").reverse().join("-");
@@ -849,8 +854,8 @@ function anual(){ const a=String(anioSel), ms=[...Array(12)].map((_,i)=>a+"-"+St
        : `<tr class="clic" onclick="modo='mes';mesSel='${x}';pintar()"><td>${MESES_S[i]}${cur?" <span class=\"suave\">(hasta hoy)</span>":""}</td><td>${eur(tocM[i])}</td><td>${eur(gasM[i])}</td><td class="${clsS(d)}">${sgn(d)}</td><td class="${clsS(acc)}"><b>${sgn(acc)}</b></td></tr>`; }).join("");
   V.innerHTML = avisoCopia() + barraVista() + `
   <div class="rej kpis kp3">
-    ${kpi("Presupuesto del año","","",sumaKpi([["Consumo diario",Pd],["Recibos prorrat.",Pr],["Recibos anuales",Pan]],Pa),"🎯","var(--acento2)")}
-    ${kpi("Cómputo a "+fV,"","",computoS([["Consumo diario",tD,cD],["Recibos prorrat.",tR,cR],["Recibos anuales",tA,cA]],tocHoy,contab),"📒","var(--rojo2)")}
+    ${kpi("Presupuesto del año","","",sumaKpi([["Diario y mensual",Pd],["Recibos prorrateados",Pr],["Recibos anuales",Pan]],Pa),"🎯","var(--acento2)")}
+    ${kpi("Cómputo a "+fV,"","",computoS([["Diario y mensual",tD,cD],["Recibos prorrateados",tR,cR],["Recibos anuales",tA,cA]],tocHoy,contab),"📒","var(--rojo2)")}
     ${boxCierre}
   </div>
   <div class="rej dos-b" style="margin-bottom:18px">
