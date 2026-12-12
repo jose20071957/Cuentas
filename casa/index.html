@@ -723,7 +723,11 @@ function ponGrupo(viejo,nuevo,v){ D.grupos=D.grupos||[]; D.grupos.forEach(g=>{ g
   if(v==="nuevo"){ const n=((document.getElementById("kgn")||{}).value||"").trim(); if(n) D.grupos.push({nombre:n,icono:"📁",cats:[nuevo]}); }
   else if(v!==""&&v!=null){ const g=D.grupos[+v]; if(g) g.cats.push(nuevo); } }
 /* José 12-12: Furgoneta se separa en Reparaciones furgoneta, ITV y Furgoneta otros (una sola vez, en los datos de cada aparato) */
-function migrarS(){ if(D._migFurgo) return; D._migFurgo=1; const L=D.categorias.gasto, G=(D.grupos||[]).find(g=>g.nombre==="Furgoneta"); if(!G) return;
+/* José 12-12: lista del apunte limpia: sin repetidos y sin los subtotales del Excel que no se usan (una sola vez) */
+function migrarLimpiaS(){ if(D._migLimpia) return; D._migLimpia=1; const usa=c=>D.movs.some(m=>m.categoria===c)||[D.limites,...Object.values(D.presuAnio||{})].some(T=>T&&+T[c]>0);
+  D.categorias.gasto=[...new Set(D.categorias.gasto)].filter(c=>!(["Gastos generales de casa","Coche"].includes(c)&&!usa(c)));
+  (D.grupos||[]).forEach(g=>{ g.cats=[...new Set(g.cats)].filter(c=>D.categorias.gasto.includes(c)); }); guardar(); }
+function migrarS(){ migrarLimpiaS(); if(D._migFurgo) return; D._migFurgo=1; const L=D.categorias.gasto, G=(D.grupos||[]).find(g=>g.nombre==="Furgoneta"); if(!G) return;
   const ren=(a,b)=>{ if(!L.includes(a)||L.includes(b)) return; D.categorias.gasto=D.categorias.gasto.map(c=>c===a?b:c); D.movs.forEach(m=>{ if(m.tipo==="gasto"&&m.categoria===a) m.categoria=b; });
     [D.limites,...Object.values(D.presuAnio||{})].forEach(T=>{ if(T&&T[a]!==undefined){ T[b]=T[a]; delete T[a]; } }); if(D.catInfo&&D.catInfo["gasto|"+a]){ D.catInfo["gasto|"+b]=D.catInfo["gasto|"+a]; delete D.catInfo["gasto|"+a]; }
     D.grupos.forEach(g=>{ g.cats=g.cats.map(c=>c===a?b:c); }); };
@@ -758,7 +762,7 @@ function migrarCasaS(){ if(D._migCasa) return; D._migCasa=1; D.grupos=D.grupos||
 function opcionesS(t,sel){ const L=D.categorias[t].filter(c=>c==="__x"||!(D.retiradas||{})[c]||c===sel), op=c=>`<option value="${esc(c)}" ${c===sel?"selected":""}>${info(t,c).icono} ${esc(c)}</option>`;
   if(t!=="gasto") return L.map(op).join(""); const usadas=new Set(); let h="";
   (D.grupos||[]).forEach(g=>{ const cs=g.cats.filter(c=>L.includes(c)); if(!cs.length) return; cs.forEach(c=>usadas.add(c)); h+=`<optgroup label="${esc((g.icono||"")+" "+g.nombre)}">${cs.map(op).join("")}</optgroup>`; });
-  const resto=L.filter(c=>!usadas.has(c)); if(resto.length) h+=`<optgroup label="Otros">${resto.map(op).join("")}</optgroup>`; return h; }
+  const resto=L.filter(c=>!usadas.has(c)); if(resto.length) h+=`<optgroup label="👥 Aparte (no es gasto de casa)">${resto.map(op).join("")}</optgroup>`; return h; }
 /* José 12-12: Vista mensual: gráfica del MES con dos líneas (gris = lo que tocaba gastar según el día · azul = lo gastado de verdad), solo el gasto de cada día */
 let GRAF_M=null;
 function graficaMesS(ym){ const {O}=presuMesS(ym), dm=diasMes(ym), h=hoyISO(), co=ym<mesDe(h)?dm:ym>mesDe(h)?0:+h.slice(8,10);
@@ -810,7 +814,7 @@ function kpisMesS(ym,m){ const t=tocMesS(ym), hm=mesDe(hoyISO()), gas=t.gD+t.gR+
 function catsFiltroS(base,sel){ const usadas=new Set(base.map(x=>x.categoria)); if(sel&&sel!=="todas") usadas.add(sel);
   const op=c=>`<option value="${esc(c)}" ${c===sel?"selected":""}>${esc(c)}</option>`, ya=new Set(); let h="";
   (D.grupos||[]).forEach(g=>{ const cs=g.cats.filter(c=>usadas.has(c)); if(!cs.length) return; cs.forEach(c=>ya.add(c)); h+=`<optgroup label="${esc((g.icono||"")+" "+g.nombre)}">${cs.map(op).join("")}</optgroup>`; });
-  const resto=[...usadas].filter(c=>!ya.has(c)).sort((x,y)=>x.localeCompare(y,"es")); if(resto.length) h+=`<optgroup label="Otros">${resto.map(op).join("")}</optgroup>`; return h; }
+  const resto=[...usadas].filter(c=>!ya.has(c)).sort((x,y)=>x.localeCompare(y,"es")); if(resto.length) h+=`<optgroup label="👥 Aparte (no es gasto de casa)">${resto.map(op).join("")}</optgroup>`; return h; }
 
 /* VISTA ANUAL = examen del año: contabilizado hasta hoy, pendiente hasta el 31-12, cierre previsto y desviación */
 function anual(){ const a=String(anioSel), ms=[...Array(12)].map((_,i)=>a+"-"+String(i+1).padStart(2,"0")), hm=mesDe(hoyISO());
