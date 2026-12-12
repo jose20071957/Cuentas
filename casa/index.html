@@ -371,22 +371,13 @@ function mensual(){
   const ah = modoAh==="pct" ? (ing>0?tasa.toLocaleString("es-ES",{maximumFractionDigits:1})+"%":"—") : eur(bal);
   const segAh=`<div class="segm peq"><button class="${modoAh==="pct"?"on":""}" onclick="ponAhorro('pct')">%</button><button class="${modoAh==="eur"?"on":""}" onclick="ponAhorro('eur')">€</button></div>`;
   V.innerHTML = avisoCopia() + barraVista() + `
-  <div class="rej kpis">
-    ${kpi("Balance del mes",(bal>=0?"+":"")+eur(bal),bal>=0?"mas":"menos","Ingresos menos gastos","⚖️","var(--acento2)")}
-    ${kpi("Aportado este mes",eur(ing),"mas",[varPct(ing,ingA),nI+" mov."].filter(Boolean).join(" · "),"📈","var(--verde2)")}
-    ${kpi("Gastos totales",eur(gas),"menos",[varPct(gas,gasA),nG+" mov."].filter(Boolean).join(" · "),"📉","var(--rojo2)")}
-    <div class="tarjeta kpi"><div style="display:flex;justify-content:space-between;align-items:center"><span class="et">Tasa de ahorro</span>${segAh}</div><div class="val ${bal>=0?"":"menos"}">${ah}</div><div class="barra"><i style="width:${Math.max(0,Math.min(100,tasa))}%"></i></div><div class="pie" style="margin-top:6px">${modoAh==="pct"?(bal>=0?eur(bal)+" ahorrados":eur(-bal)+" de más"):(ing>0?tasa.toLocaleString("es-ES",{maximumFractionDigits:1})+"% de lo que entra":"Sin ingresos este mes")}</div></div>
-  </div>
+  <div class="rej kpis">${kpisMesS(ym,m)}</div>
+  <div class="tarjeta" id="movs" style="margin-bottom:18px">${listaMovimientos(ym,delMesTodo(ym))}</div>
   <div class="rej dos">
     <div class="tarjeta"><div class="tcab"><div><h2>Gastos por categoría</h2><div class="sub">Distribución del mes seleccionado</div></div></div>${donut(porCategoria(m,"gasto"),"gasto","TOTAL GASTOS")}</div>
-    <div class="tarjeta"><div class="tcab"><div><h2>Evolución del mes</h2><div class="sub">${evo==="diario"?"Ingresos y gastos día a día":"Lo que llevas acumulado cada día"}</div></div><div class="segm peq"><button class="${evo==="diario"?"on":""}" onclick="evo='diario';pintar()">Flujo diario</button><button class="${evo==="acum"?"on":""}" onclick="evo='acum';pintar()">Acumulado</button></div></div>${leyG()}<div class="graf">${evolucion(ym,m)}</div></div>
+    <div class="tarjeta"><div class="tcab"><div><h2>Presupuesto del gasto de cada día</h2><div class="sub">Este mes · sin recibos ni pagos anuales · pulsa una cifra para cambiarla</div></div></div>${presupuestos(ym,m)}</div>
   </div>
-  <div class="rej dos-b">
-    <div class="tarjeta"><div class="tcab"><div><h2>Comparativo últimos 6 meses</h2><div class="sub">Ingresos frente a gastos · pulsa un mes para verlo</div></div></div>${leyG()}<div class="graf">${seisMeses(ym)}</div></div>
-    <div class="tarjeta"><div class="tcab"><div><h2>Presupuestos mensuales</h2><div class="sub">Pulsa en un límite para cambiarlo o hacerlo anual</div></div></div>${presupuestos(ym,m)}</div>
-  </div>
-  <div class="tarjeta" style="margin-bottom:18px"><div class="tcab"><div><h2>Aportaciones de ${nombreMes(ym)}</h2><div class="sub">Lo que pone cada uno · 1.000 € al mes cada uno</div></div></div>${aportesHtml(ym)}</div>
-  <div class="tarjeta" id="movs">${listaMovimientos(ym,delMesTodo(ym))}</div>`;
+  ${graficaMesS(ym)}`;
 }
 function ponAhorro(v){ try{localStorage.setItem(CLAVE_AHORRO,v);}catch(e){} pintar(); }
 function evolucion(ym,m){
@@ -414,9 +405,14 @@ function presupuestos(ym,m){
     const L=cs.reduce((s,c)=>s+limDe(c,ym),0), Gt=cs.reduce((s,c)=>s+gC(c),0), p=L?Gt/L*100:0, ab=!!abiertos[gi];
     filas+=`<div class="pres grupo"><div class="l1" onclick="abiertos[${gi}]=!abiertos[${gi}];pintar()" style="cursor:pointer"><span>${gr.icono||"📁"}</span><span class="nom"><b>${esc(gr.nombre)}</b> <span class="suave">${ab?"▴ ocultar":"▾ ver detalle"}</span></span><b>${eur(Gt)}</b><span class="suave">/</span><span>${eur(L)}</span></div>
       <div class="barra ${p>100?"pasa":p>=80?"cerca":""}"><i style="width:${Math.min(100,p)}%"></i></div>
-      <div class="l3"><span class="${p>100?"menos":""}">${Math.round(p)}% usado · ${cs.length} conceptos</span><span class="${Gt>L?"menos":""}">${Gt>L?"Te pasas "+eur(Gt-L):"Quedan "+eur(L-Gt)}</span></div>
+      <div class="l3"><span class="${p>100?"menos":""}">${Math.round(p)}% usado · ${cs.length} ${cs.length===1?"concepto":"conceptos"}</span><span class="${Gt>L?"menos":""}">${Gt>L?"Te pasas "+eur(Gt-L):"Quedan "+eur(L-Gt)}</span></div>
       ${ab?`<div class="detalle-grupo">${cs.map(fila).join("")}</div>`:""}</div>`; });
   filas+=con.filter(c=>!usadas.has(c)).map(fila).join("");
+  { const TL=con.reduce((s,c)=>s+(limDe(c,ym)||0),0), TG=con.reduce((s,c)=>s+gC(c),0), TP=TL?TG/TL*100:0;
+    filas=`<div class="pres grupo" style="border:2px solid var(--borde);border-radius:12px;padding:10px 12px;margin-bottom:12px"><div class="l1"><span>💶</span><span class="nom"><b>TOTAL del mes</b></span><b>${eur(TG)}</b><span class="suave">/</span><b>${eur(TL)}</b></div>
+      <div class="barra ${TP>100?"pasa":TP>=80?"cerca":""}"><i style="width:${Math.min(100,TP)}%"></i></div>
+      <div class="l3"><span class="${TP>100?"menos":""}">${Math.round(TP)}% gastado</span><span class="${TG>TL?"menos":"mas"}">${TG>TL?"Te pasas "+eur(TG-TL):"Quedan "+eur(TL-TG)}</span></div></div>
+      <div class="sub" style="margin:0 0 6px">Reparto por grupos · gastado / presupuesto</div>`+filas; }
   const sin=D.categorias.gasto.filter(c=>!con.includes(c));
   filas+=`<div class="sub" style="margin-top:10px">Aquí, el gasto de cada día: la parte de este mes (el presupuesto del año entre 12). Los recibos fijos y los pagos anuales van aparte, en el «Panel de saldos».</div>`;
   return (filas||`<div class="vacio">Aún no tienes presupuestos.<br>Pon cuánto quieres gastar como mucho en cada cosa.</div>`) +
@@ -455,9 +451,9 @@ function listaMovimientos(ym,m){
     <select onchange="fPeriodo=this.value;refrescarLista()"><option value="mes">📅 Este mes</option><option value="anio" ${sel(fPeriodo,"anio")}>📅 Todo el año</option><option value="todo" ${sel(fPeriodo,"todo")}>📅 Todos los meses</option></select>
     <select onchange="fCuenta=this.value;refrescarLista()"><option value="todas">🏦 Todos los bancos</option>${D.cuentas.map(c=>`<option value="${c.id}" ${sel(fCuenta,c.id)}>${esc(c.nombre)}</option>`).join("")}</select>
     <select onchange="fPersona=this.value;refrescarLista()"><option value="todas">👤 Todas las personas</option>${D.personas.map(p=>`<option ${sel(fPersona,p)}>${esc(p)}</option>`).join("")}</select>
-    <select onchange="fInm=this.value;refrescarLista()"><option value="todos">🏠 Todos los inmuebles</option>${D.inmuebles.map(i=>`<option ${sel(fInm,i.nombre)}>${esc(i.nombre)}</option>`).join("")}</select>
+    
     <select onchange="fTipo=this.value;refrescarLista()"><option value="todos">Gastos e ingresos</option><option value="gasto" ${sel(fTipo,"gasto")}>💸 Solo gastos</option><option value="ingreso" ${sel(fTipo,"ingreso")}>💰 Solo ingresos</option></select>
-    <select onchange="fCat=this.value;refrescarLista()"><option value="todas">🏷️ Todas las categorías</option>${cats.map(c=>`<option value="${esc(c)}" ${sel(fCat,c)}>${esc(c)}</option>`).join("")}</select>
+    <select onchange="fCat=this.value;refrescarLista()"><option value="todas">🏷️ Todas las categorías</option>${catsFiltroS(base,fCat)}</select>
     <select onchange="fOrden=this.value;refrescarLista()"><option value="recientes">Más recientes</option><option value="antiguos" ${sel(fOrden,"antiguos")}>Más antiguos</option><option value="mayor" ${sel(fOrden,"mayor")}>Mayor importe</option><option value="menor" ${sel(fOrden,"menor")}>Menor importe</option></select></div>
    <div class="lista"><div class="mv cabl"><div>Concepto</div><div>Categoría</div><div>Fecha</div><div style="text-align:right">Importe</div><div></div></div>${filas}</div>`;
 }
@@ -517,6 +513,8 @@ function recibosAnio(a){ const h=hoyISO(), hy=h.slice(0,4), hm=+h.slice(5,7); a=
 const gastosS = arr => arr.filter(m=>m.tipo==="gasto"&&cuenta_(m));
 const sgn = v => (v>=0?"+":"−")+eur(Math.abs(v)).replace(/^-/,"");
 const clsS = v => v>=0?"mas":"menos";
+const pcS = (v,b) => b>0.005 ? ` <span class="sp-pct">${(v/b*100).toLocaleString("es-ES",{maximumFractionDigits:1})} %</span>` : "";
+const pctS = (d,b) => b>0.005 ? ` <span class="sp-pct">${d<0?"+":"−"}${(Math.abs(d)/b*100).toLocaleString("es-ES",{maximumFractionDigits:1})} %</span>` : "";
 function fijosAnio(a){ const h=hoyISO(), hy=h.slice(0,4), hm=+h.slice(5,7); a=String(a);
   const G=gastosS(repartidos()).filter(m=>m.fecha.slice(0,4)===a);
   return Object.keys(D.anuales||{}).map(c=>{ const mes=+D.anuales[c], prev=Math.round(limDe(c,a+"-01")*12*100)/100, pag=G.filter(m=>m.categoria===c).reduce((s,m)=>s+m.importe,0);
@@ -536,27 +534,27 @@ function franjaS(ym){ const b=saldoCuenta("banco"), t=saldoCuenta("tarjeta"), mo
     <div class="sp-dato"><div class="sp-et">👛 Monederito</div><div class="sp-va">${eur(mo)}</div></div>
     <div class="sp-dato"><div class="sp-et">Dinero de casa</div><div class="sp-va sp-azul">${eur(b+t+mo)}</div></div>
     <span class="sp-cargo"><button class="btn claro" onclick="saldosInicio()">📌 Saldos de inicio</button> <button class="btn claro" onclick="cargoTarjeta()">💳 Cargo de la tarjeta</button></span>
-    <div class="sp-sep"></div>${ap}${A.length===2?`<div class="sp-dato"><div class="sp-et">Diferencia en el año</div><div class="sp-va">${eur(Math.abs(dif))}</div><div class="sp-fa suave">${dif>0?esc(A[1].persona)+" lleva más":dif<0?esc(A[0].persona)+" lleva más":"van iguales"}</div></div>`:""}</div>`; }
+    <div class="sp-sep"></div>${ap}${A.length===2?`<div class="sp-dato"><div class="sp-et">Aportado en el año</div><table style="border-collapse:collapse;font-size:1.05em;margin-top:4px">${A.map(x=>`<tr><td style="padding:2px 14px 2px 0">${esc(x.persona)}</td><td style="text-align:right;font-weight:700">${eur(x._pa)}</td></tr>`).join("")}<tr style="border-top:2px solid #cbd5e1"><td style="padding:4px 14px 2px 0">Diferencia</td><td style="text-align:right;font-weight:800;padding-top:4px">${eur(-dif)}</td></tr></table></div>`:""}</div>`; }
 
 function cajaMesS(ym){ const {P,F,R,O}=presuMesS(ym), fr=fraccionMesS(ym), toc=O*fr;
   const gas=gastosS(repartidos()).filter(m=>mesDe(m.fecha)===ym&&!esFijoS(m.categoria)).reduce((s,m)=>s+m.importe,0), sal=toc-gas;
   const pas=fr>=1?"Mes completo":fr<=0?"Aún no ha empezado":`Han pasado ${Math.round(fr*diasMes(ym))} de ${diasMes(ym)} días (${Math.round(fr*100)} %)`;
-  return `<div class="tarjeta"><h2 class="sp-h1">Este mes · ${nombreMes(ym).split(" ")[0]}</h2><div class="sub">${pas}</div><div class="sp-grande ${clsS(sal)}">${sgn(sal)}</div><div class="sub" style="margin:-4px 0 10px">${fr<=0?"":`Vamos ${eur(Math.abs(sal))} ${sal<0?"por encima":"por debajo"} de lo previsto para ${fr>=1?"este mes":"estos "+Math.round(fr*diasMes(ym))+" días"}.`}</div>
+  return `<div class="tarjeta"><h2 class="sp-h1">Este mes · ${nombreMes(ym).split(" ")[0]}</h2><div class="sub">${pas}</div><div class="sp-grande ${clsS(sal)}">${sgn(sal)}</div><div class="sub" style="margin:-4px 0 10px">${fr<=0?"":`Vamos ${eur(Math.abs(sal))}${pctS(sal,toc)} ${sal<0?"por encima":"por debajo"} de lo previsto para ${fr>=1?"este mes":"estos "+Math.round(fr*diasMes(ym))+" días"}.`}</div>
    <table class="sp-res"><tr><td>Presupuesto del mes (todo incluido)</td><td>${eur(P)}</td></tr><tr class="suave"><td>Apartado para los pagos anuales</td><td>−${eur(F)}</td></tr><tr class="suave"><td>Apartado para los recibos fijos</td><td>−${eur(R)}</td></tr>
-   <tr class="sp-tot"><td>Para el gasto de cada día</td><td>${eur(O)}</td></tr><tr><td>Tocaba gastar hasta hoy (${Math.round(fr*diasMes(ym))} de ${diasMes(ym)} días)</td><td>${eur(toc)}</td></tr><tr><td>Llevamos gastado (sin anuales ni recibos)</td><td>${eur(gas)}</td></tr>
-   <tr class="sp-tot"><td>${sal<0?"Nos hemos pasado":"Nos sobra"}</td><td class="${clsS(sal)}">${eur(Math.abs(sal))}</td></tr></table></div>`; }
+   <tr class="sp-tot"><td>Para el gasto de cada día</td><td>${eur(O)}</td></tr><tr><td>Tocaba gastar hasta hoy (${Math.round(fr*diasMes(ym))} de ${diasMes(ym)} días)</td><td>${eur(toc)}${pcS(toc,O)}</td></tr><tr><td>Llevamos gastado (sin anuales ni recibos)</td><td>${eur(gas)}${pcS(gas,O)}</td></tr>
+   <tr class="sp-tot"><td>${sal<0?"Nos hemos pasado":"Nos sobra"}</td><td class="${clsS(sal)}">${eur(Math.abs(sal))}${pctS(sal,toc)}</td></tr></table></div>`; }
 
 function cajaAnioS(a){ const {F,R,O}=presuMesS(a+"-01"), Oa=O*12, Fa=F*12, Ra=R*12, Pa=Oa+Fa+Ra, da=diasAnioS(a), co=corteAnioS(a), toc=Oa*co/da, h=hoyISO();
   const gas=gastosS(repartidos()).filter(m=>m.fecha.slice(0,4)===String(a)&&m.fecha<=h&&!esFijoS(m.categoria)).reduce((s,m)=>s+m.importe,0), osc=toc-gas;
   const fj=fijosAnio(a), dfj=fj.reduce((s,x)=>s+x.dif,0), pagados=fj.filter(x=>x.est==="pag"), rc=recibosAnio(a), dre=rc.reduce((s,x)=>s+x.dif,0), sal=osc+dre+dfj;
-  const nota=pagados.filter(x=>Math.abs(x.dif)>0.005).map(x=>`${esc(x.c)}: ${eur(x.pag)} pagados, ${eur(x.prev)} previstos`).join(" · ");
-  return `<div class="tarjeta"><h2 class="sp-h1">El año · ${a}</h2><div class="sub">${co>=da?"Año completo":co<=0?"Aún no ha empezado":`Día ${co} de ${da}`}</div><div class="sp-grande ${clsS(sal)}">${sgn(sal)}</div><div class="sub" style="margin:-4px 0 10px">${co<=0?"":`Vamos ${eur(Math.abs(sal))} ${sal<0?"por encima":"por debajo"} de lo previsto ${co>=da?"en el año":"a día de hoy"}.`}</div>
+  const bRe=rc.reduce((s,x)=>s+x.prev,0), bFj=pagados.reduce((s,x)=>s+x.prev,0), bTot=toc+bRe+bFj; const nota=pagados.filter(x=>Math.abs(x.dif)>0.005).map(x=>`${esc(x.c)}: ${eur(x.pag)} pagados, ${eur(x.prev)} previstos`).join(" · ");
+  return `<div class="tarjeta"><h2 class="sp-h1">El año · ${a}</h2><div class="sub">${co>=da?"Año completo":co<=0?"Aún no ha empezado":`Día ${co} de ${da}`}</div><div class="sp-grande ${clsS(sal)}">${sgn(sal)}</div><div class="sub" style="margin:-4px 0 10px">${co<=0?"":`Vamos ${eur(Math.abs(sal))}${pctS(sal,bTot)} ${sal<0?"por encima":"por debajo"} de lo previsto ${co>=da?"en el año":"a día de hoy"}.`}</div>
    <table class="sp-res"><tr><td>Presupuesto del año (todo incluido)</td><td>${eur(Pa)}</td></tr><tr class="suave"><td>Apartado para los pagos anuales</td><td>−${eur(Fa)}</td></tr><tr class="suave"><td>Apartado para los recibos fijos</td><td>−${eur(Ra)}</td></tr>
-   <tr class="sp-tot"><td>Para el gasto de cada día</td><td>${eur(Oa)}</td></tr><tr><td>Tocaba gastar hasta hoy (${co} de ${da} días)</td><td>${eur(toc)}</td></tr><tr><td>Llevamos gastado (sin anuales ni recibos)</td><td>${eur(gas)}</td></tr>
-   <tr><td>Gasto de cada día: ${osc<0?"nos hemos pasado":"nos sobra"}</td><td class="${clsS(osc)}">${eur(Math.abs(osc))}</td></tr>
-   <tr><td>Recibos fijos: ${dre<0?"nos hemos pasado":"nos sobra"}<div class="sp-nota">los meses ya cerrados y los recibos de este mes que ya han llegado</div></td><td class="${clsS(dre)}">${eur(Math.abs(dre))}</td></tr>
-   <tr><td>Pagos anuales: ${dfj<0?"nos hemos pasado":"nos sobra"}${nota?`<div class="sp-nota">${nota}</div>`:pagados.length?"":`<div class="sp-nota">aún no se ha pagado ninguno</div>`}</td><td class="${clsS(dfj)}">${eur(Math.abs(dfj))}</td></tr>
-   <tr class="sp-tot"><td>En total, ${sal<0?"nos hemos pasado":"nos sobra"}</td><td class="${clsS(sal)}">${eur(Math.abs(sal))}</td></tr></table></div>`; }
+   <tr class="sp-tot"><td>Para el gasto de cada día</td><td>${eur(Oa)}</td></tr><tr><td>Tocaba gastar hasta hoy (${co} de ${da} días)</td><td>${eur(toc)}${pcS(toc,Oa)}</td></tr><tr><td>Llevamos gastado (sin anuales ni recibos)</td><td>${eur(gas)}${pcS(gas,Oa)}</td></tr>
+   <tr><td>Gasto de cada día: ${osc<0?"nos hemos pasado":"nos sobra"}</td><td class="${clsS(osc)}">${eur(Math.abs(osc))}${pctS(osc,toc)}</td></tr>
+   <tr><td>Recibos fijos: ${dre<0?"nos hemos pasado":"nos sobra"}<div class="sp-nota">los meses ya cerrados y los recibos de este mes que ya han llegado</div></td><td class="${clsS(dre)}">${eur(Math.abs(dre))}${pctS(dre,bRe)}</td></tr>
+   <tr><td>Pagos anuales: ${dfj<0?"nos hemos pasado":"nos sobra"}${nota?`<div class="sp-nota">${nota}</div>`:pagados.length?"":`<div class="sp-nota">aún no se ha pagado ninguno</div>`}</td><td class="${clsS(dfj)}">${eur(Math.abs(dfj))}${pctS(dfj,bFj)}</td></tr>
+   <tr class="sp-tot"><td>En total, ${sal<0?"nos hemos pasado":"nos sobra"}</td><td class="${clsS(sal)}">${eur(Math.abs(sal))}${pctS(sal,bTot)}</td></tr></table></div>`; }
 
 function conceptosMesS(ym){ const T=limTab(ym), fr=fraccionMesS(ym), G=gastosS(repartidos()).filter(m=>mesDe(m.fecha)===ym&&!esFijoS(m.categoria));
   const gC=c=>G.filter(m=>m.categoria===c).reduce((s,m)=>s+m.importe,0);
@@ -613,8 +611,8 @@ function fijosAnioS(a){ const fj=fijosAnio(a), pr=fj.reduce((s,x)=>s+x.prev,0), 
   return `<div class="tarjeta"><h2>Fijos anuales · ${eur(pr)}</h2><table class="sp-tab sp-fijos">${fj.map(x=>`<tr><td>${info("gasto",x.c).icono} ${esc(x.c)}</td><td class="suave">${MESES_S[x.mes-1]}</td><td>${eur(x.prev)}</td><td>${estadoFijo(x)}</td><td class="${x.est==="pag"?clsS(x.dif):"suave"}">${x.est==="pag"?sgn(x.dif):"—"}</td></tr>`).join("")||`<tr><td>No hay gastos marcados como anuales.</td></tr>`}
     <tr class="sp-tot"><td>Total</td><td></td><td>${eur(pr)}</td><td>pagado ${eur(pg)} · falta ${eur(falta)}</td><td class="${clsS(d)}">${sgn(d)}</td></tr></table></div>`; }
 
-function saldos(){ const ym=mesSel, a=ym.slice(0,4);
-  V.innerHTML = avisoCopia() + barraVista() + franjaS(ym) + `<div class="sp-rej">${cajaMesS(ym)}${cajaAnioS(a)}${conceptosMesS(ym)}${graficaAnioS(a)}${recibosS(ym)}${fijosMesS(ym)}${fijosAnioS(a)}${furgoHtml()}${plazosHtml()}</div>`; }
+function saldos(){ migrarS(); migrarCasaS(); const ym=mesSel, a=ym.slice(0,4);
+  V.innerHTML = avisoCopia() + barraVista() + franjaS(ym) + `<div class="sp-rej">${cajaMesS(ym)}${cajaAnioS(a)}${conceptosMesS(ym)}${graficaAnioS(a)}${recibosS(ym)}${furgoHtml()}${plazosHtml()}</div>`; }
 
 function cargoTarjeta(){ const debe=Math.max(0,Math.round(-saldoCuenta("tarjeta")*100)/100);
   abrir(`<button class="x" value="x">×</button><h2>💳 Cargo de la tarjeta</h2><p class="suave">Lo que el banco ha cobrado de la tarjeta. Ya viene escrito lo que se debe; si el banco cobró otra cifra, cámbiala.</p>
@@ -660,10 +658,11 @@ function plazosHtml(){ const L=(D.plazos||[]); if(!L.length) return "";
       <div class="barra"><i style="width:${n/p.total*100}%"></i></div>
       <div class="l3"><span>Cuota: ${eur(p.cuota)}${p.nota?" · "+esc(p.nota):""}</span><span class="${queda>0?"menos":"mas"}">${queda>0?"Quedan "+eur(queda):"Pagado ✅"}</span></div>
       ${queda>0?`<button class="btn claro" style="margin-top:6px" onclick="pagarCuota(${i})">✅ Pagar cuota ${n+1}</button>`:""}
-      <details class="sp-menu"><summary>📋 Ver cuotas pagadas (${n})</summary><table class="sp-tab">${p.pagadas.map((c,k)=>`<tr><td>Cuota ${k+1}</td><td>${fF(c.fecha)}</td><td>${eur(c.imp)}</td></tr>`).join("")||`<tr><td>Ninguna todavía</td></tr>`}</table></details></div>`; }).join("")}
+      <details class="sp-menu" ${n<p.total?"open":""}><summary>📋 Ver todas las cuotas (${n} pagadas de ${p.total})</summary><table class="sp-tab"><tr class="suave"><td>Cuota</td><td>Fecha</td><td>Importe</td><td>Nota</td></tr>${Array.from({length:p.total},(_,k)=>{ const c=p.pagadas[k], m0=p.pagadas[0]?mesDe(p.pagadas[0].fecha):null;
+        return c?`<tr><td>✅ ${k+1}</td><td>${fF(c.fecha)}</td><td>${eur(c.imp)}</td><td class="suave">${esc(c.nota||"")} <button class="btn claro" style="padding:2px 8px;font-size:.85em" onclick="notaCuota(${i},${k})">✏️</button></td></tr>`:`<tr class="suave"><td>⏳ ${k+1}</td><td>${m0?"previsto: "+MESES_S[+sumaMes(m0,k).slice(5,7)-1]+" "+sumaMes(m0,k).slice(0,4):"—"}</td><td>${eur(p.cuota)}</td><td>pendiente</td></tr>`; }).join("")}</table></details></div>`; }).join("")}
     <div class="sub">Aquí solo se lleva la cuenta de las cuotas. El dinero que sale se apunta como siempre, en su cuenta.</div></div>`; }
-function pagarCuota(i){ const p=D.plazos[i]; abrir(`<button class="x" value="x">×</button><h2>✅ ${esc(p.nombre)}: cuota ${p.pagadas.length+1} de ${p.total}</h2><label>Importe (€)</label><input id="qi" type="number" inputmode="decimal" step="0.01" value="${p.cuota}" required><label>Fecha</label><input id="qf" type="date" value="${hoyISO()}" required><button class="btn ancho" value="ok">Guardar</button>`,
-  v=>{ if(v!=="ok") return; const q={fecha:val("qf"),imp:Math.round(+val("qi")*100)/100}, ant=p.pagadas[p.pagadas.length-1];
+function pagarCuota(i){ const p=D.plazos[i]; abrir(`<button class="x" value="x">×</button><h2>✅ ${esc(p.nombre)}: cuota ${p.pagadas.length+1} de ${p.total}</h2><label>Importe (€)</label><input id="qi" type="number" inputmode="decimal" step="0.01" value="${p.cuota}" required><label>Fecha</label><input id="qf" type="date" value="${hoyISO()}" required><label>Nota (opcional)</label><input id="qn" placeholder="Por ejemplo: se cobró tarde"><button class="btn ancho" value="ok">Guardar</button>`,
+  v=>{ if(v!=="ok") return; const q={fecha:val("qf"),imp:Math.round(+val("qi")*100)/100}; if(val("qn").trim()) q.nota=val("qn").trim(); const ant=p.pagadas[p.pagadas.length-1];
     const g=ant&&D.movs.find(m=>m.tipo==="gasto"&&m.fecha===ant.fecha&&Math.abs(m.importe-ant.imp)<0.01), ap=g&&D.movs.find(m=>m.tipo==="ingreso"&&m.cuenta===g.cuenta&&m.fecha===ant.fecha&&Math.abs(m.importe-ant.imp)<0.01);
     if(g) D.movs.push(Object.assign({},g,{id:uid(),fecha:q.fecha,importe:q.imp,creado:Date.now()}));   // la cuota se apunta también como gasto, igual que las anteriores
     if(ap) D.movs.push(Object.assign({},ap,{id:uid(),fecha:q.fecha,importe:q.imp,creado:Date.now()}));
@@ -688,16 +687,166 @@ function presuAnioCaja(a){ const ym=a+"-01";
   return `<div class="tarjeta"><h2>Presupuesto del año ${a}</h2><div class="sub">Lo gastado en el año en cada categoría, frente a su presupuesto del año. Pulsa un grupo para ver sus conceptos, y la cifra de un concepto para cambiar su presupuesto del año.</div>${h}<div style="border-top:2px solid var(--texto);margin-top:8px;padding-top:4px">${fila(`<span>🧾</span><span class="nom"><b>Total del año</b></span>`,tL,tG)}</div></div>`; }
 
 /* ---------- RECIBOS FIJOS (José 11-12): enteros en su mes, se comprueban aparte ---------- */
-function recibosS(ym){ const a=ym.slice(0,4), rc=recibosAnio(a), G=gastosS(repartidos()).filter(m=>mesDe(m.fecha)===ym);
-  if(!rc.length) return "";
-  const este=c=>G.filter(m=>m.categoria===c).reduce((s,m)=>s+m.importe,0);
-  let tl=0,te=0,td=0, lleg=0;
-  const filas=rc.map(x=>{ const e=este(x.c); tl+=x.L; te+=e; td+=x.dif; if(e>0) lleg++;
-    return `<tr><td>${info("gasto",x.c).icono} ${esc(x.c)}</td><td>${eur(x.L)}</td><td>${e>0?`<span class="mas"><b>✅ ${eur(e)}</b></span>`:`<span class="suave"><b>⏳ aún no</b></span>`}</td><td class="${clsS(x.dif)}">${sgn(x.dif)}</td></tr>`; }).join("");
-  return `<div class="tarjeta"><h2>Recibos fijos · ${nombreMes(ym).split(" ")[0]}</h2><div class="sub">Llegan cuando llegan: no se reparten por días. Han llegado ${lleg} de ${rc.length}.</div>
-   <table class="sp-tab"><tr class="suave"><td>Recibo</td><td>Previsto al mes</td><td>Este mes</td><td>En el año</td></tr>${filas}
-   <tr class="sp-tot"><td>Total</td><td>${eur(tl)}</td><td>${eur(te)}</td><td class="${clsS(td)}">${sgn(td)}</td></tr></table>
-   <div class="sub" style="margin-top:10px">«En el año»: lo previsto menos lo pagado, contando los meses cerrados y los recibos de este mes que ya han llegado. En verde, nos sobra; en rojo, nos hemos pasado.</div></div>`; }
+function recibosS(ym){ // José 12-12: «Pagos no mensuales»: pago anterior, pago actual, previsto y la diferencia (subida o bajada de precio)
+  const a=ym.slice(0,4), nm=+ym.slice(5,7), PER=D.periodo||{"Agua":2,"Escalera":3}, R=D.movs.filter(m=>m.tipo==="gasto"&&cuenta_(m));
+  const mesTxt=x=>{ const [y,m]=x.split("-"); return MESES_S[+m-1]+(y!==a?" "+y:""); }, lista=c=>R.filter(m=>m.categoria===c&&mesDe(m.fecha)<=ym).sort((x,y)=>x.fecha<y.fecha?-1:1);
+  const pg=m=>m?`${fF(m.fecha)} · <b>${eur(m.importe)}</b>`:`<span class="suave">—</span>`, toca=`<span class="menos"><b>⏳ toca este mes</b></span>`, atr=t=>`<span class="menos"><b>⚠️ atrasado (tocaba en ${t})</b></span>`, prx=t=>`<span class="suave">próximo: ${t}</span>`;
+  const filas=[]; let tDif=0, hay=false;
+  const fila=(k,c,cuando,ant,act,prev)=>{ const d=act&&prev>0?prev-act.imp:null; if(d!==null){ tDif+=d; hay=true; }
+    filas.push({k,h:`<tr><td>${info("gasto",c).icono} ${esc(c)}</td><td class="suave">${cuando}</td><td>${pg(ant)}</td><td>${act?(act.h||`<span class="mas">✅ ${pg(act.m)}</span>`):act===null?"":""}${act?"":k.est}</td><td class="suave">${prev>0?eur(prev):"—"}</td><td class="${d===null?"suave":clsS(d)}">${d===null?"—":sgn(d)}</td></tr>`}); };
+  Object.keys(PER).filter(c=>+PER[c]>1&&D.categorias.gasto.includes(c)).forEach(c=>{ const L=lista(c), n=+PER[c], ul=L[L.length-1], enCiclo=ul&&mesDe(ul.fecha)>sumaMes(ym,-n), prev=Math.round(limDe(c,ym)*n*100)/100;
+    const act=enCiclo?{m:ul,imp:ul.importe}:null, ant=enCiclo?L[L.length-2]:ul, pr=ul?sumaMes(mesDe(ul.fecha),n):null;
+    const est=act?"":!pr?"—":pr===ym?toca:pr<ym?atr(mesTxt(pr)):prx(mesTxt(pr));
+    fila({k:act?"9998":(pr||"9999"),est},c,`cada ${n} meses`,ant,act,prev); });
+  Object.keys(D.anuales||{}).forEach(c=>{ const mes=+D.anuales[c], prev=Math.round(limDe(c,a+"-01")*12*100)/100, L=lista(c), este=L.filter(m=>m.fecha.slice(0,4)===a), antes=L.filter(m=>m.fecha.slice(0,4)<a);
+    if(!(prev>0||este.length)) return; const sp=este.reduce((s,m)=>s+m.importe,0), act=este.length?{m:este[este.length-1],imp:sp}:null, ant=antes[antes.length-1];
+    const est=act?"":mes===nm?toca:mes<nm?atr(MESES_S[mes-1]):prx(MESES_S[mes-1]);
+    fila({k:act?"9998":a+"-"+String(mes).padStart(2,"0"),est},c,`cada año · ${MESES_S[mes-1]}`,ant,act,prev); });
+  if(!filas.length) return ""; filas.sort((x,y)=>x.k.k<y.k.k?-1:x.k.k>y.k.k?1:0);
+  return `<div class="tarjeta" style="grid-column:1/-1"><h2>📅 Pagos no mensuales · ${nombreMes(ym).split(" ")[0]}</h2><div class="sub">Lo que no llega cada mes: recibos de cada 2 o 3 meses y pagos de una vez al año. «Diferencia» = lo previsto menos lo pagado: en verde ha bajado o nos sobra; en rojo ha subido.</div>
+   <table class="sp-tab"><tr class="suave"><td>Pago</td><td>Cuándo</td><td>Pago anterior</td><td>Pago actual</td><td>Previsto</td><td>Diferencia</td></tr>${filas.map(f=>f.h).join("")}
+   ${hay?`<tr class="sp-tot"><td>Total de lo ya pagado</td><td></td><td></td><td></td><td></td><td class="${clsS(tDif)}">${sgn(tDif)}</td></tr>`:""}</table></div>`; }function prorrFin(){ const f=(document.getElementById("mf")||{}).value||hoyISO(), n=13-(+f.slice(5,7)), x=document.getElementById("mrx"); document.getElementById("mr").value=n;
+  if(x) x.textContent = n>1 ? "Se cuenta repartido en "+n+" meses, hasta diciembre. El dinero sale entero el día del pago." : "Es diciembre: no quedan más meses, va todo a este mes."; }
+function pzToggle(c){ const b=document.getElementById("pzb"); if(b) b.style.display=c.checked?"block":"none"; const r=document.getElementById("mr"); if(r&&c.checked) r.value=1; }
+
+(()=>{ const st=document.createElement('style'); st.textContent='.sp-pct{font-size:.85em;font-weight:700;opacity:.85;margin-left:6px;white-space:nowrap}'; document.head.appendChild(st); })();/* José 12-12: cada concepto se puede meter en un grupo (o en uno nuevo) desde «Categorías» */
+function grupoSel(viejo){ const G=D.grupos||[], act=viejo?G.findIndex(g=>g.cats.includes(viejo)):-1;
+  return `<label>Grupo (dónde se suma en «Conceptos del mes»)</label><select id="kg" onchange="document.getElementById('kgn').style.display=this.value==='nuevo'?'block':'none'"><option value="">— Sin grupo —</option>${G.map((g,i)=>`<option value="${i}" ${i===act?"selected":""}>${g.icono||"📁"} ${esc(g.nombre)}</option>`).join("")}<option value="nuevo">＋ Grupo nuevo…</option></select><input id="kgn" placeholder="Nombre del grupo nuevo" style="display:none;margin-top:8px">`; }
+function ponGrupo(viejo,nuevo,v){ D.grupos=D.grupos||[]; D.grupos.forEach(g=>{ g.cats=g.cats.filter(c=>c!==viejo&&c!==nuevo); });
+  if(v==="nuevo"){ const n=((document.getElementById("kgn")||{}).value||"").trim(); if(n) D.grupos.push({nombre:n,icono:"📁",cats:[nuevo]}); }
+  else if(v!==""&&v!=null){ const g=D.grupos[+v]; if(g) g.cats.push(nuevo); } }
+/* José 12-12: Furgoneta se separa en Reparaciones furgoneta, ITV y Furgoneta otros (una sola vez, en los datos de cada aparato) */
+function migrarS(){ if(D._migFurgo) return; D._migFurgo=1; const L=D.categorias.gasto, G=(D.grupos||[]).find(g=>g.nombre==="Furgoneta"); if(!G) return;
+  const ren=(a,b)=>{ if(!L.includes(a)||L.includes(b)) return; D.categorias.gasto=D.categorias.gasto.map(c=>c===a?b:c); D.movs.forEach(m=>{ if(m.tipo==="gasto"&&m.categoria===a) m.categoria=b; });
+    [D.limites,...Object.values(D.presuAnio||{})].forEach(T=>{ if(T&&T[a]!==undefined){ T[b]=T[a]; delete T[a]; } }); if(D.catInfo&&D.catInfo["gasto|"+a]){ D.catInfo["gasto|"+b]=D.catInfo["gasto|"+a]; delete D.catInfo["gasto|"+a]; }
+    D.grupos.forEach(g=>{ g.cats=g.cats.map(c=>c===a?b:c); }); };
+  ren("Furgoneta","Furgoneta otros");
+  [["Reparaciones furgoneta","🔧"],["ITV","🔍"]].forEach(([c,ic])=>{ if(!D.categorias.gasto.includes(c)) D.categorias.gasto.push(c); D.catInfo=D.catInfo||{}; if(!D.catInfo["gasto|"+c]) D.catInfo["gasto|"+c]={icono:ic,color:"#64748b"}; if(!G.cats.includes(c)) G.cats.push(c); });
+  guardar(); }
+/* José 12-12: crear un concepto nuevo (con su grupo) desde el propio apunte */
+function mcCambio(s){ const b=document.getElementById("mcb"); if(b) b.style.display=s.value==="__nuevo__"?"block":"none"; }
+function catDeForm(t){ const v=val("mc"); if(v!=="__nuevo__") return v; const n=((document.getElementById("mcn")||{}).value||"").trim(); if(!n) return D.categorias[t][0];
+  if(!D.categorias[t].includes(n)){ D.categorias[t].push(n); D.catInfo=D.catInfo||{}; D.catInfo[t+"|"+n]={icono:"🏷️",color:"#64748b"}; }
+  if(t==="gasto"){ const g=document.getElementById("kg"); if(g) ponGrupo(null,n,g.value); } return n; }
+
+function notaCuota(i,k){ const c=D.plazos[i].pagadas[k]; abrir(`<button class="x" value="x">×</button><h2>📝 Nota de la cuota ${k+1}</h2><label>Nota</label><input id="qn2" value="${esc(c.nota||"")}"><button class="btn ancho" value="ok">Guardar</button>`, v=>{ if(v!=="ok") return; const n=val("qn2").trim(); if(n) c.nota=n; else delete c.nota; guardar(); pintar(); }); }/* José 12-12: debajo de «Aportado», quién lo ha puesto (Nieves + José) */
+function apPers(lista){ const I=lista.filter(m=>m.tipo==="ingreso"), P=(D.aportes||[]).map(a=>a.persona), tot=I.reduce((s,m)=>s+m.importe,0);
+  const partes=P.map(p=>esc(p)+" "+eur(I.filter(m=>m.persona===p).reduce((s,m)=>s+m.importe,0))), resto=tot-I.filter(m=>P.includes(m.persona)).reduce((s,m)=>s+m.importe,0);
+  if(Math.abs(resto)>0.005) partes.push("otros "+eur(resto)); return partes.join(" + "); }
+/* José 12-12: debajo de «Gastos», en qué se reparte (cada día + recibos + anuales) */
+function gasPartes(lista){ const G=lista.filter(m=>m.tipo==="gasto"), s=f=>G.filter(f).reduce((t,m)=>t+m.importe,0);
+  return "Gastos anuales: <b>"+eur(s(m=>esAnualS(m.categoria)))+"</b><br>Gastos mensuales: <b>"+eur(s(m=>!esAnualS(m.categoria)))+"</b>"; }
+
+/* José 12-12: cajas de Aportado y Gastos como suma: dos líneas y TOTAL, sin más */
+function sumaKpi(filas,total){ return `<table class="sp-suma">${filas.map(([n,v])=>`<tr><td>${n}</td><td>${eur(v)}</td></tr>`).join("")}<tr class="sp-sumat"><td>TOTAL</td><td>${eur(total)}</td></tr></table>`; }
+function apKpi(lista){ const I=lista.filter(m=>m.tipo==="ingreso"), P=(D.aportes||[]).map(a=>a.persona), tot=I.reduce((s,m)=>s+m.importe,0), f=P.map(p=>[esc(p),I.filter(m=>m.persona===p).reduce((s,m)=>s+m.importe,0)]), r=tot-f.reduce((s,x)=>s+x[1],0); if(Math.abs(r)>0.005) f.push(["Otros",r]); return sumaKpi(f,tot); }
+function gaKpi(lista){ const G=lista.filter(m=>m.tipo==="gasto"), s=fn=>G.filter(fn).reduce((t,m)=>t+m.importe,0); return sumaKpi([["Anuales",s(m=>esAnualS(m.categoria))],["Mensuales",s(m=>!esAnualS(m.categoria))]],s(()=>true)); }
+(()=>{ const st=document.createElement('style'); st.textContent='.sp-suma{width:100%;border-collapse:collapse;font-size:1.05rem;margin-top:6px}.sp-suma td{padding:3px 0;white-space:nowrap}.sp-suma td:last-child{text-align:right;font-weight:700}.sp-sumat td{border-top:2px solid currentColor;padding-top:6px;font-size:1.35rem;font-weight:800}'; document.head.appendChild(st); })();/* José 12-12: desde ya, grupo «Gastos casa» con su lista; los apuntes viejos de «Gastos de Alimentación» se quedan como están */
+function migrarCasaS(){ if(D._migCasa) return; D._migCasa=1; D.grupos=D.grupos||[]; let g=D.grupos.find(x=>x.nombre==="Alimentación"||x.nombre==="Gastos casa");
+  if(!g){ g={nombre:"Gastos casa",icono:"🛒",cats:[]}; D.grupos.unshift(g); } g.nombre="Gastos casa"; g.icono="🛒";
+  [["Alimentación","🛒"],["Transporte (autobús, taxi)","🚌"],["Droguería y limpieza","🧴"],["Varios de casa","🏠"]].forEach(([c,ic])=>{ if(!D.categorias.gasto.includes(c)) D.categorias.gasto.push(c); D.catInfo=D.catInfo||{}; if(!D.catInfo["gasto|"+c]) D.catInfo["gasto|"+c]={icono:ic,color:"#16a34a"}; D.grupos.forEach(x=>{ if(x!==g) x.cats=x.cats.filter(y=>y!==c); }); if(!g.cats.includes(c)) g.cats.push(c); });
+  D.retiradas=D.retiradas||{}; D.retiradas["Gastos de Alimentación"]=1; guardar(); }
+/* la lista de categorías del apunte, ordenada por grupos (las retiradas solo salen si el apunte ya las tenía) */
+function opcionesS(t,sel){ const L=D.categorias[t].filter(c=>c==="__x"||!(D.retiradas||{})[c]||c===sel), op=c=>`<option value="${esc(c)}" ${c===sel?"selected":""}>${info(t,c).icono} ${esc(c)}</option>`;
+  if(t!=="gasto") return L.map(op).join(""); const usadas=new Set(); let h="";
+  (D.grupos||[]).forEach(g=>{ const cs=g.cats.filter(c=>L.includes(c)); if(!cs.length) return; cs.forEach(c=>usadas.add(c)); h+=`<optgroup label="${esc((g.icono||"")+" "+g.nombre)}">${cs.map(op).join("")}</optgroup>`; });
+  const resto=L.filter(c=>!usadas.has(c)); if(resto.length) h+=`<optgroup label="Otros">${resto.map(op).join("")}</optgroup>`; return h; }
+/* José 12-12: Vista mensual: gráfica del MES con dos líneas (gris = lo que tocaba gastar según el día · azul = lo gastado de verdad), solo el gasto de cada día */
+let GRAF_M=null;
+function graficaMesS(ym){ const {O}=presuMesS(ym), dm=diasMes(ym), h=hoyISO(), co=ym<mesDe(h)?dm:ym>mesDe(h)?0:+h.slice(8,10);
+  const G=gastosS(repartidos()).filter(m=>mesDe(m.fecha)===ym&&m.fecha<=h&&!esFijoS(m.categoria)), dia=Array(dm+1).fill(0); G.forEach(m=>{ dia[+m.fecha.slice(8,10)]+=m.importe; });
+  const real=[0]; for(let d=1;d<=dm;d++) real[d]=real[d-1]+dia[d];
+  const pres=d=>O*d/dm, W=880,H=620,L=110,T=20,B=55,R=16,pw=W-L-R,ph=H-T-B, mx=Math.max(pres(dm),...real.slice(0,co+1)); const {top,paso}=escala(mx||100);
+  const X=d=>L+d/dm*pw, Y=v=>T+ph-v/top*ph; let s="";
+  for(let v=0;v<=top+1e-9;v+=paso) s+=`<line class="eje" x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${L-8}" y="${Y(v)+5}" text-anchor="end">${eurC(v)}</text>`;
+  [1,5,10,15,20,25,dm].forEach(d=>{ s+=`<text x="${X(d)}" y="${H-22}" text-anchor="middle">${d}</text>`; });
+  if(co>0){ for(let d=0;d<co;d++){ const e=d+1, fav=(pres(d)-real[d])+(pres(e)-real[e])>=0;
+      s+=`<polygon fill="${fav?"var(--verde)":"var(--rojo)"}" opacity=".16" points="${X(d)},${Y(pres(d))} ${X(e)},${Y(pres(e))} ${X(e)},${Y(real[e])} ${X(d)},${Y(real[d])}"/>`; }
+    s+=`<polyline fill="none" stroke="#2563eb" stroke-width="5" stroke-linejoin="round" points="${real.slice(0,co+1).map((v,d)=>X(d).toFixed(1)+","+Y(v).toFixed(1)).join(" ")}"/>`; }
+  s+=`<line x1="${X(0)}" y1="${Y(0)}" x2="${X(dm)}" y2="${Y(pres(dm))}" stroke="#9aa3b5" stroke-width="3.5" stroke-dasharray="10 8"/>`;
+  if(co>0&&co<dm) s+=`<line x1="${X(co)}" x2="${X(co)}" y1="${T}" y2="${T+ph}" stroke="var(--texto)" stroke-width="1.5" stroke-dasharray="4 5" opacity=".7"/><text x="${X(co)+6}" y="${T+16}" style="font-weight:700">hoy</text>`;
+  s+=`<rect x="${L}" y="${T}" width="${pw}" height="${ph}" fill="transparent" style="cursor:crosshair" onmousemove="verPuntoM(evt)" onmouseleave="document.getElementById('smcur').style.display='none'"/>`;
+  s+=`<g id="smcur" style="display:none;pointer-events:none"><line id="smcl" y1="${T}" y2="${T+ph}" stroke="var(--texto)" stroke-width="1.2"/><circle id="smcp" r="8" fill="#9aa3b5" stroke="#fff" stroke-width="2"/><circle id="smcr" r="8" fill="#2563eb" stroke="#fff" stroke-width="2"/><rect id="smcb" width="370" height="168" rx="10" fill="#1d2433" opacity=".93"/><text id="smct" fill="#fff" style="font-size:28px"></text></g>`;
+  GRAF_M={ym,O,dm,co,real,L,T,pw,ph,top};
+  return `<div class="tarjeta"><div class="tcab"><div><h2>Cómo va el mes</h2><div class="sub">Solo el gasto de cada día · tocaban <b>${eur(pres(co))}</b> · gastado <b>${eur(real[co]||0)}</b> · para el mes ${eur(O)}</div></div></div>
+    <div class="graf"><style>#smsvg text{font-size:24px} #smsvg #smct{fill:#fff;font-size:28px}</style><svg id="smsvg" viewBox="0 0 ${W} ${H}" role="img">${s}</svg></div>
+    <div class="sub">Línea gris discontinua: lo que tocaba gastar según el día · <b style="color:#2563eb">línea azul</b>: lo gastado de verdad. <span class="mas">Zona verde</span> = vamos por debajo; <span class="menos">zona roja</span> = vamos por encima. 🖱️ Pasa el ratón para ver cada día.</div></div>`; }
+function verPuntoM(e){ const g=GRAF_M, svg=document.getElementById("smsvg"); if(!g||!svg) return; const p=svg.createSVGPoint(); p.x=e.clientX; p.y=e.clientY; const q=p.matrixTransform(svg.getScreenCTM().inverse());
+  const d=Math.max(0,Math.min(g.co,Math.round((q.x-g.L)/g.pw*g.dm))), x=g.L+d/g.dm*g.pw, pr=g.O*d/g.dm, re=g.real[d]||0, df=pr-re, Y=v=>g.T+g.ph-v/g.top*g.ph, et=(d||1)+" de "+MESES_S[+g.ym.slice(5,7)-1];
+  const cl=document.getElementById("smcl"); cl.setAttribute("x1",x); cl.setAttribute("x2",x);
+  document.getElementById("smcp").setAttribute("cx",x); document.getElementById("smcp").setAttribute("cy",Y(pr)); document.getElementById("smcr").setAttribute("cx",x); document.getElementById("smcr").setAttribute("cy",Y(re));
+  const bx=(x+390>g.L+g.pw)?x-384:x+14, by=g.T+8, b=document.getElementById("smcb"); b.setAttribute("x",bx); b.setAttribute("y",by);
+  document.getElementById("smct").innerHTML=`<tspan x="${bx+14}" y="${by+38}" font-weight="700">${et}</tspan><tspan x="${bx+14}" y="${by+76}">Tocaban: ${eur(pr)}</tspan><tspan x="${bx+14}" y="${by+112}">Gastado: ${eur(re)}</tspan><tspan x="${bx+14}" y="${by+150}" font-weight="700" fill="${df>=0?"#5fe0a6":"#ff8a9e"}">${df>=0?"A favor ":"En contra "}${eur(Math.abs(df))}</tspan>`;
+  document.getElementById("smcur").style.display=""; }
+
+/* ===== José 12-12: Vista mensual y anual pensadas desde el PRESUPUESTO ===== */
+/* aportado de cada uno descontando lo «a cuenta» (como en el Panel) */
+function aportP(pred){ const P=(D.aportes||[]).map(a=>a.persona), I=D.movs.filter(m=>m.tipo==="ingreso"&&cuenta_(m)&&pred(m.fecha)), AC=p=>D.movs.filter(m=>m.categoria==="A cuenta de "+p&&pred(m.fecha)).reduce((s,m)=>s+m.importe,0);
+  const f=P.map(p=>[esc(p),I.filter(m=>m.persona===p).reduce((s,m)=>s+m.importe,0)-AC(p)]), otros=I.filter(m=>!P.includes(m.persona)).reduce((s,m)=>s+m.importe,0);
+  if(Math.abs(otros)>0.005) f.push(["Otros",otros]); const tot=f.reduce((s,x)=>s+x[1],0); return {tot,html:sumaKpi(f,tot)}; }
+/* presupuesto de un mes y lo que tocaba hasta hoy, cada tipo con su regla:
+   cada día = por días · recibos = los meses pasados enteros y, este mes, los que ya han llegado · anuales = enteros en su mes, cuando se pagan */
+function tocMesS(ym){ const {O,R}=presuMesS(ym), a=ym.slice(0,4), mn=+ym.slice(5,7), fr=fraccionMesS(ym), hm=mesDe(hoyISO()), T=limTab(ym);
+  const G=gastosS(repartidos()).filter(x=>mesDe(x.fecha)===ym), s=f=>G.filter(x=>f(x.categoria)).reduce((t,x)=>t+x.importe,0);
+  const fj=fijosAnio(a).filter(x=>x.mes===mn), aP=fj.reduce((t,x)=>t+x.prev,0), aT=ym>hm?0:fj.filter(x=>x.est==="pag").reduce((t,x)=>t+x.prev,0);
+  const rT= ym<hm ? R : ym>hm ? 0 : Object.keys(T).filter(c=>esReciboS(c)&&G.some(x=>x.categoria===c)).reduce((t,c)=>t+(+T[c]||0),0);
+  return {O,R,fr,aP,dT:O*fr,rT,aT,toc:O*fr+rT+aT,pres:O+R+aP,gD:s(c=>!esFijoS(c)),gR:s(esReciboS),gA:s(esAnualS)}; }
+function kpisMesS(ym,m){ const t=tocMesS(ym), hm=mesDe(hoyISO()), gas=t.gD+t.gR+t.gA, res=t.toc-gas, ap=aportP(f=>mesDe(f)===ym), sob=ap.tot-gas;
+  const pieRes = ym>hm ? "El mes aún no ha empezado" : `${ym<hm?"Tocaba en el mes":"Tocaba hasta hoy"} <b>${eur(t.toc)}</b> · gastado <b>${eur(gas)}</b><br>${Math.abs(res)<0.005?"Justo lo previsto":(res<0?"Nos hemos pasado":"Nos sobra")+pctS(res,t.toc)}`;
+  return kpi("Presupuesto del mes","","",sumaKpi([["Anuales",t.aP],["Mensuales",t.O+t.R]],t.pres),"📋","var(--acento2)")
+   + kpi("Gastado","","menos",sumaKpi([["Anuales",t.gA],["Mensuales",t.gD+t.gR]],gas),"📉","var(--rojo2)")
+   + kpi(ym<hm?"Resultado del mes":"Resultado a día de hoy",ym>hm?"—":sgn(res),clsS(res),pieRes,"⚖️","var(--acento2)")
+   + kpi("Aportado","","mas",ap.html+`<div class="pie" style="margin-top:6px">${sob>=0?"Sobran "+eur(sob):"Faltan "+eur(-sob)} después de lo gastado</div>`,"📈","var(--verde2)"); }
+
+/* categorías del filtro: por grupos y solo las que tienen apuntes en lo que se mira */
+function catsFiltroS(base,sel){ const usadas=new Set(base.map(x=>x.categoria)); if(sel&&sel!=="todas") usadas.add(sel);
+  const op=c=>`<option value="${esc(c)}" ${c===sel?"selected":""}>${esc(c)}</option>`, ya=new Set(); let h="";
+  (D.grupos||[]).forEach(g=>{ const cs=g.cats.filter(c=>usadas.has(c)); if(!cs.length) return; cs.forEach(c=>ya.add(c)); h+=`<optgroup label="${esc((g.icono||"")+" "+g.nombre)}">${cs.map(op).join("")}</optgroup>`; });
+  const resto=[...usadas].filter(c=>!ya.has(c)).sort((x,y)=>x.localeCompare(y,"es")); if(resto.length) h+=`<optgroup label="Otros">${resto.map(op).join("")}</optgroup>`; return h; }
+
+/* VISTA ANUAL = examen del año: contabilizado hasta hoy, pendiente hasta el 31-12, cierre previsto y desviación */
+function anual(){ const a=String(anioSel), ms=[...Array(12)].map((_,i)=>a+"-"+String(i+1).padStart(2,"0")), hm=mesDe(hoyISO());
+  const M=ms.map(tocMesS), gasM=M.map((t,i)=>ms[i]>hm?0:t.gD+t.gR+t.gA), tocM=M.map(t=>t.toc);
+  const sum=f=>M.reduce((s,t,i)=>s+f(t,i),0), cD=sum((t,i)=>ms[i]>hm?0:t.gD), cR=sum((t,i)=>ms[i]>hm?0:t.gR), cA=sum((t,i)=>ms[i]>hm?0:t.gA), contab=cD+cR+cA;
+  const Pa=sum(t=>t.pres), Pd=sum(t=>t.O), Pr=sum(t=>t.R), Pan=sum(t=>t.aP), tD=sum(t=>t.dT), tR=sum(t=>t.rT), tA=sum(t=>t.aT), tocHoy=tD+tR+tA;
+  const pD=Pd-tD, pR=Pr-tR, pA=Pan-tA, pend=pD+pR+pA, cierre=contab+pend, desv=Pa-cierre;
+  const mE=sum(t=>t.fr), ritmo=mE>0?cD/mE*(12-mE):pD, cierreR=contab+ritmo+pR+pA, desvR=Pa-cierreR;
+  const ap=aportP(f=>f.slice(0,4)===a), sob=ap.tot-contab;
+  const empezado=a<=hm.slice(0,4), fin=a<hm.slice(0,4);
+  const boxCierre = `<div class="tarjeta kpi"><span class="et">${fin?"Cierre del año":"Cierre previsto"}</span><div class="val ${clsS(desv)}">${sgn(desv)}</div>
+     <table class="sp-suma"><tr><td>Presupuesto</td><td>${eur(Pa)}</td></tr><tr><td>${fin?"Gastado":"Previsto"}</td><td>${eur(cierre)}</td></tr></table>
+     <div class="pie" style="margin-top:6px">${desv<0?"Nos pasaremos":"Nos sobrará"}${pctS(desv,Pa)} del presupuesto${fin?"":`<br>Si seguimos gastando como hasta ahora: <b class="${clsS(desvR)}">${sgn(desvR)}</b>`}</div></div>`;
+  // gráfica: presupuesto acumulado (gris) y gastado acumulado (azul); a trazos, lo que queda si va según presupuesto
+  const W=880,H=520,L=110,T=20,B=55,R=16,pw=W-L-R,ph=H-T-B; let aP=[0],aG=[0]; M.forEach((t,i)=>{ aP.push(aP[i]+t.pres); aG.push(aG[i]+gasM[i]); });
+  const k=Math.min(12,ms.filter(x=>x<=hm).length), proy=[...aG.slice(0,k+1)]; if(k>0&&k<12){ proy[k]=aG[k]+Math.max(0,M[k-1].pres-tocM[k-1]); for(let i=k;i<12;i++) proy.push(proy[i]+M[i].pres); proy[12]=cierre; } 
+  const mx=Math.max(...aP,...aG,...proy); const {top,paso}=escala(mx||100), X=i=>L+i/12*pw, Y=v=>T+ph-v/top*ph; let g="";
+  for(let v=0;v<=top+1e-9;v+=paso) g+=`<line class="eje" x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${L-8}" y="${Y(v)+5}" text-anchor="end">${eurC(v)}</text>`;
+  ms.forEach((x,i)=>{ g+=`<text x="${X(i+0.5)}" y="${H-22}" text-anchor="middle">${MESES_S[i].slice(0,3)}</text>`; });
+  g+=`<polyline fill="none" stroke="#9aa3b5" stroke-width="3.5" stroke-dasharray="10 8" points="${aP.map((v,i)=>X(i)+","+Y(v)).join(" ")}"/>`;
+  if(k<12&&empezado) g+=`<polyline fill="none" stroke="#2563eb" stroke-width="3" stroke-dasharray="4 6" opacity=".6" points="${proy.slice(k).map((v,i)=>X(i+k)+","+Y(v)).join(" ")}"/>`;
+  if(empezado) g+=`<polyline fill="none" stroke="#2563eb" stroke-width="5" stroke-linejoin="round" points="${aG.slice(0,k+1).map((v,i)=>X(i)+","+Y(v)).join(" ")}"/>`+aG.slice(1,k+1).map((v,i)=>`<circle cx="${X(i+1)}" cy="${Y(v)}" r="6" fill="#2563eb"><title>${MESES_S[i]}: gastado ${eur(v)} · presupuesto ${eur(aP[i+1])}</title></circle>`).join("");
+  // tabla mes a mes
+  let acc=0; const filas=ms.map((x,i)=>{ const fut=x>hm, cur=x===hm, d=tocM[i]-gasM[i]; if(!fut) acc+=d;
+     return fut ? `<tr class="suave"><td>${MESES_S[i]}</td><td>${eur(M[i].pres)}</td><td>pendiente</td><td></td><td></td></tr>`
+       : `<tr class="clic" onclick="modo='mes';mesSel='${x}';pintar()"><td>${MESES_S[i]}${cur?" <span class=\"suave\">(hasta hoy)</span>":""}</td><td>${eur(tocM[i])}</td><td>${eur(gasM[i])}</td><td class="${clsS(d)}">${sgn(d)}</td><td class="${clsS(acc)}"><b>${sgn(acc)}</b></td></tr>`; }).join("");
+  V.innerHTML = avisoCopia() + barraVista() + `
+  <div class="rej kpis">
+    ${kpi("Contabilizado hasta hoy","","menos",sumaKpi([["Cada día",cD],["Recibos",cR],["Anuales",cA]],contab),"📒","var(--rojo2)")}
+    ${kpi("Pendiente hasta el 31-12","","",sumaKpi([["Cada día",pD],["Recibos",pR],["Anuales",pA]],pend)+`<div class="pie" style="margin-top:6px">Lo que queda, según el presupuesto</div>`,"⏳","var(--acento2)")}
+    ${boxCierre}
+    ${kpi("Aportado en el año","","mas",ap.html+`<div class="pie" style="margin-top:6px">${sob>=0?"Sobran "+eur(sob):"Faltan "+eur(-sob)} después de lo gastado</div>`,"📈","var(--verde2)")}
+  </div>
+  <div class="tarjeta" style="margin-bottom:18px"><div class="tcab"><div><h2>Cómo vamos en el año</h2><div class="sub">Todo incluido: cada día, recibos y anuales, acumulado mes a mes</div></div></div>
+      <div class="graf"><svg viewBox="0 0 ${W} ${H}" role="img" style="font-size:24px">${g}</svg></div>
+      <div class="sub">Línea gris discontinua: el presupuesto acumulado · <b style="color:#2563eb">línea azul</b>: lo gastado de verdad · azul a puntos: cómo acabaríamos si el resto va según presupuesto. Pasa el ratón por los puntos.</div></div>
+  <div class="tarjeta" style="margin-bottom:18px"><div class="tcab"><div><h2>Mes a mes</h2><div class="sub">Lo que tocaba frente a lo gastado · pulsa un mes para abrirlo</div></div></div><div class="envoltura"><table class="tabla"><tr><th>Mes</th><th>Tocaba</th><th>Gastado</th><th>Diferencia</th><th>Acumulado</th></tr>${filas}
+      <tr><td><b>Hasta hoy</b></td><td><b>${eur(tocHoy)}</b></td><td><b>${eur(contab)}</b></td><td></td><td class="${clsS(tocHoy-contab)}"><b>${sgn(tocHoy-contab)}</b></td></tr>
+      <tr class="suave"><td>Pendiente</td><td>${eur(pend)}</td><td></td><td></td><td></td></tr>
+      <tr><td><b>Año completo</b></td><td><b>${eur(Pa)}</b></td><td><b>${eur(cierre)}</b> <span class="suave">previsto</span></td><td></td><td class="${clsS(desv)}"><b>${sgn(desv)}</b></td></tr></table></div></div>
+  <div class="rej dos-b">
+    ${presuAnioCaja(a)}<div class="tarjeta"><div class="tcab"><div><h2>Gastos del año por categoría</h2><div class="sub">Reparto de todo lo gastado en ${a}</div></div></div>${donut(porCategoria(delAnio(a),"gasto"),"gasto","GASTO ANUAL")}</div>
+  </div>`; }
+
 /* ---------- APORTACIONES ---------- */
 function aportesHtml(ym){ const L=(D.aportes||[]);
   return L.map(a=>{ const pu=D.movs.filter(m=>m.persona===a.persona&&(m.tipo==="ingreso"||m.categoria==="A cuenta de "+a.persona)&&mesDe(m.fecha)===ym).reduce((s,m)=>s+(m.tipo==="ingreso"?m.importe:-m.importe),0), falta=Math.round((a.mensual-pu)*100)/100, pc=a.mensual?Math.min(100,pu/a.mensual*100):0;
@@ -746,7 +895,7 @@ function editSusc(id){ const s=id?D.suscripciones.find(x=>x.id===id):{nombre:"",
   c.innerHTML=listaMovimientos(mesSel,delMesTodo(mesSel)); if(esBusca){ const b=c.querySelector(".busca"); b.focus(); b.setSelectionRange(pos,pos); } }
 
 /* ---------- VISTA ANUAL ---------- */
-function anual(){
+function anualViejo(){
   const a=anioSel, ms=[...Array(12)].map((_,i)=>a+"-"+String(i+1).padStart(2,"0"));
   const I=ms.map(x=>total(delMes(x),"ingreso")), G=ms.map(x=>total(delMes(x),"gasto"));
   const ti=I.reduce((s,v)=>s+v,0), tg=G.reduce((s,v)=>s+v,0), bal=ti-tg, tasa=ti>0?bal/ti*100:0;
@@ -755,10 +904,10 @@ function anual(){
   const conDatos = Math.max(1, ms.filter((x,i)=>I[i]||G[i]).length);
   V.innerHTML = avisoCopia() + barraVista() + `
   <div class="rej kpis">
-    ${kpi("Balance del año",(bal>=0?"+":"")+eur(bal),bal>=0?"mas":"menos","Ingresos menos gastos","⚖️","var(--acento2)")}
-    ${kpi("Aportado en el año",eur(ti),"mas","Media "+eur(ti/conDatos)+" al mes","📈","var(--verde2)")}
-    ${kpi("Gastos del año",eur(tg),"menos","Media "+eur(tg/conDatos)+" al mes","📉","var(--rojo2)")}
-    <div class="tarjeta kpi"><span class="et">Tasa de ahorro</span><div class="val ${bal>=0?"":"menos"}">${ti>0?tasa.toLocaleString("es-ES",{maximumFractionDigits:1})+"%":"—"}</div><div class="barra"><i style="width:${Math.max(0,Math.min(100,tasa))}%"></i></div><div class="pie" style="margin-top:6px">${bal>=0?eur(bal)+" ahorrados en "+a:eur(-bal)+" de más en "+a}</div></div>
+    ${kpi("Balance del año",(bal>=0?"+":"")+eur(bal),bal>=0?"mas":"menos","Aportado menos gastado","⚖️","var(--acento2)")}
+    ${kpi("Aportado en el año","","mas",apKpi(ms.flatMap(x=>delMes(x))),"📈","var(--verde2)")}
+    ${kpi("Gastos del año","","menos",gaKpi(ms.flatMap(x=>delMes(x))),"📉","var(--rojo2)")}
+    <div class="tarjeta kpi"><span class="et">Saldo del aportado del año</span><div class="val ${bal>=0?"":"menos"}">${ti>0?tasa.toLocaleString("es-ES",{maximumFractionDigits:1})+"%":"—"}</div><div class="barra"><i style="width:${Math.max(0,Math.min(100,tasa))}%"></i></div><div class="pie" style="margin-top:6px">${bal>=0?"sobran "+eur(bal)+" en "+a:"faltan "+eur(-bal)+" en "+a}</div></div>
   </div>
   <div class="rej dos-b">
     <div class="tarjeta"><div class="tcab"><div><h2>Resumen de los 12 meses</h2><div class="sub">Pulsa en un mes para ver su detalle</div></div></div>${leyG()}<div class="graf">${barras(ms.map(mesCorto),[{v:I,c:"var(--verde)"},{v:G,c:"var(--rojo)"}],{maxG:44,clic:i=>`modo='mes';mesSel='${ms[i]}';pintar()`,titulo:i=>`${nombreMes(ms[i])}: entra ${eur(I[i])}, sale ${eur(G[i])}`})}</div></div>
@@ -825,7 +974,7 @@ function editCategoria(t,cq){
   abrir(`<button class="x" value="x">×</button><h2>${viejo?"Cambiar categoría":"Nueva categoría"}</h2>
    <label>Nombre</label><input id="kn" value="${esc(viejo||"")}" required>
    <label>Icono</label><div class="emojis" id="ke">${EMOJIS.map(e=>`<button type="button" class="${e===ico?"on":""}">${e}</button>`).join("")}</div>
-   <label>Color</label><div class="colores" id="kc">${COLORES.map(c=>`<button type="button" class="${c===col?"on":""}" style="background:${c}" data-c="${c}"></button>`).join("")}</div>
+   <label>Color</label><div class="colores" id="kc">${COLORES.map(c=>`<button type="button" class="${c===col?"on":""}" style="background:${c}" data-c="${c}"></button>`).join("")}</div>${t==="gasto"?grupoSel(viejo):""}
    <button class="btn ancho" value="ok">Guardar</button>
    ${viejo&&otras.length?`<label style="margin-top:22px">Quitar esta categoría${n?` (tiene ${n} movimiento${n===1?"":"s"}; pásalos a otra)`:""}</label>${n?`<select id="kr">${otras.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join("")}</select>`:""}<button class="btn rojo ancho" value="borrar" formnovalidate>${n?"Pasar los movimientos y quitar":"Quitar categoría"}</button>`:""}`,
    v=>{ if(v==="borrar"){ if(!confirm(`¿Quitar «${viejo}»?`)) return gestionarCategorias(); const dest=n?val("kr"):null;
@@ -835,7 +984,7 @@ function editCategoria(t,cq){
           if(viejo){ D.categorias[t]=D.categorias[t].map(c=>c===viejo?nuevo:c); D.movs.forEach(m=>{ if(m.tipo===t&&m.categoria===viejo) m.categoria=nuevo; });
             if(t==="gasto"&&D.limites[viejo]!==undefined&&nuevo!==viejo){ D.limites[nuevo]=D.limites[viejo]; delete D.limites[viejo]; } delete D.catInfo[t+"|"+viejo]; }
           else D.categorias[t].push(nuevo);
-          D.catInfo[t+"|"+nuevo]={icono:ico,color:col}; }
+          D.catInfo[t+"|"+nuevo]={icono:ico,color:col}; if(t==="gasto"&&document.getElementById("kg")) ponGrupo(viejo,nuevo,val("kg")); }
         guardar(); gestionarCategorias(); });
   document.querySelectorAll("#ke button").forEach(b=>b.onclick=()=>{ ico=b.textContent; document.querySelectorAll("#ke button").forEach(x=>x.classList.toggle("on",x===b)); });
   document.querySelectorAll("#kc button").forEach(b=>b.onclick=()=>{ col=b.dataset.c; document.querySelectorAll("#kc button").forEach(x=>x.classList.toggle("on",x===b)); });
@@ -845,17 +994,17 @@ function editCategoria(t,cq){
 const dlg=document.getElementById("dlg"), frm=document.getElementById("frm");
 const val=id=>document.getElementById(id).value;
 let alCerrar=null;
-function abrir(html,fn){ frm.innerHTML=html; alCerrar=fn; if(!dlg.open) dlg.showModal(); frm.scrollTop=0; }
+function abrir(html,fn){ frm.innerHTML=html; frm.querySelectorAll("button.x").forEach(b=>b.formNoValidate=true); if(frm.querySelector("button[value=ok]")) frm.insertAdjacentHTML("beforeend",`<button class="btn claro ancho" value="x" formnovalidate style="margin-top:10px">Cancelar</button>`); alCerrar=fn; if(!dlg.open) dlg.showModal(); frm.scrollTop=0; }
 frm.addEventListener("submit",e=>{ const v=e.submitter?e.submitter.value:"ok"; if(v==="x"){ alCerrar=null; setTimeout(pintar,0); return; } if(v==="ok" && !frm.checkValidity()){ e.preventDefault(); frm.reportValidity(); return; } const fn=alCerrar; alCerrar=null; if(fn) setTimeout(()=>fn(v),0); });
 
 function editar(id){
   const m = id ? D.movs.find(x=>x.id===id) : {tipo:"gasto",fecha:(mesSel===mesDe(hoyISO())?hoyISO():mesSel+"-01"),importe:"",categoria:D.categorias.gasto[0],concepto:"",nota:"",cuenta:D.cuentas[0].id};
   let tipo=m.tipo;
-  const opciones=t=>D.categorias[t].map(c=>`<option value="${esc(c)}" ${c===m.categoria?"selected":""}>${info(t,c).icono} ${esc(c)}</option>`).join("");
+  const opciones=t=>opcionesS(t,m.categoria)+`<option value="__nuevo__">＋ Concepto nuevo…</option>`;
   abrir(`<button class="x" value="x">×</button><h2>${id?"Cambiar movimiento":"Nuevo movimiento"}</h2>
    <div class="tipo"><button type="button" id="tg" class="btn">💸 Gasto</button><button type="button" id="ti" class="btn claro">💰 Ingreso</button></div>
    <label>Importe (€)</label><input id="mi" type="number" inputmode="decimal" min="0.01" step="0.01" value="${m.importe}" required>
-   <label>Categoría</label><select id="mc">${opciones(tipo)}</select>
+   <label>Categoría</label><select id="mc" onchange="mcCambio(this)">${opciones(tipo)}</select><div id="mcb" style="display:none"><label>Nombre del concepto nuevo</label><input id="mcn" placeholder="Por ejemplo: ITV">${grupoSel(null)}</div>
    <label>Concepto</label><input id="mt" value="${esc(m.concepto)}" placeholder="Por ejemplo: Mercadona">
    <label>Nota (opcional)</label><input id="mn2" value="${esc(m.nota||"")}">
    <label>Cuenta</label><select id="mu">${D.cuentas.map(c=>`<option value="${c.id}" ${c.id===m.cuenta?"selected":""}>${esc(c.nombre)}</option>`).join("")}</select>
@@ -863,10 +1012,10 @@ function editar(id){
    <label>¿Te lo devuelven? (solo gastos)</label><select id="md"><option value="">No, es gasto mío</option><option value="si" ${m.devuelve?"selected":""}>Sí, me lo devuelve la persona de arriba</option></select>
    <label>Inmueble (opcional)</label><select id="mn3"><option value="">Ninguno</option>${D.inmuebles.map(i=>`<option value="${esc(i.nombre)}" ${m.inmueble===i.nombre?"selected":""}>${esc(i.nombre)} (${esc(i.nota)})</option>`).join("")}</select>
    <label>Fecha</label><input id="mf" type="date" value="${m.fecha}" required>
-   <label>Repartir en meses (solo gastos)</label><input id="mr" type="number" inputmode="numeric" min="1" max="60" step="1" value="${m.meses||1}"><p class="suave">1 = todo este mes. Si pones 12, la cuenta baja entera hoy, pero el presupuesto lo cuenta en 12 meses.</p>
+   <label>Meses en que se cuenta (solo gastos)</label><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><input id="mr" type="number" inputmode="numeric" min="1" max="60" step="1" value="${m.meses||1}" style="max-width:110px"><button type="button" class="btn claro" onclick="prorrFin()">📆 Prorratear hasta fin de año</button></div><p class="suave" id="mrx">${(m.meses||1)>1?"Se cuenta repartido en "+m.meses+" meses. El dinero sale entero el día del pago.":"1 = un solo cargo, todo en el mes del pago."}</p>${id?"":`<label style="display:flex;gap:10px;align-items:center;margin-top:14px"><input type="checkbox" id="pzc" onchange="pzToggle(this)" style="width:auto"> 🧾 Es un pago a plazos</label><div id="pzb" style="display:none"><label>Número de meses (recibos)</label><input id="pzn" type="number" inputmode="numeric" min="2" max="120" step="1" value="3" style="max-width:110px"><p class="suave">El <b>importe</b> y la <b>fecha</b> de arriba son los del <b>primer recibo</b>. Los demás se pagan cada mes con «Pagar cuota» en la caja «🧾 Pagos a plazos». Cada recibo cuenta en su mes; no se prorratea.</p></div>`}
    <button class="btn ancho" value="ok">Guardar movimiento</button>${id?`<button class="btn rojo ancho" value="borrar" formnovalidate>Borrar</button>`:""}`,
    v=>{ if(v==="borrar"){ if(confirm("¿Borrar este movimiento?")) D.movs=D.movs.filter(x=>x.id!==id); }
-        else { Object.assign(m,{tipo,importe:Math.round(+val("mi")*100)/100,categoria:val("mc"),concepto:val("mt").trim(),nota:val("mn2").trim(),cuenta:val("mu"),fecha:val("mf"),persona:val("mp"),devuelve:(tipo==="gasto"&&val("md")==="si"&&val("mp"))?val("mp"):"",inmueble:val("mn3")}); if(/^A cuenta de /.test(m.categoria)) m.persona=m.categoria.slice(12); { const nr=Math.round(+val("mr")||1); if(tipo==="gasto"&&nr>1) m.meses=nr; else delete m.meses; } if(!m.nota) delete m.nota; if(!m.persona) delete m.persona; if(!m.devuelve) delete m.devuelve; if(!m.inmueble) delete m.inmueble; if(!id){m.id=uid();m.creado=Date.now();D.movs.push(m);} mesSel=mesDe(m.fecha); }
+        else { Object.assign(m,{tipo,importe:Math.round(+val("mi")*100)/100,categoria:catDeForm(tipo),concepto:val("mt").trim(),nota:val("mn2").trim(),cuenta:val("mu"),fecha:val("mf"),persona:val("mp"),devuelve:(tipo==="gasto"&&val("md")==="si"&&val("mp"))?val("mp"):"",inmueble:val("mn3")}); if(/^A cuenta de /.test(m.categoria)) m.persona=m.categoria.slice(12); { const nr=Math.round(+val("mr")||1); if(tipo==="gasto"&&nr>1) m.meses=nr; else delete m.meses; } if(!m.nota) delete m.nota; if(!m.persona) delete m.persona; if(!m.devuelve) delete m.devuelve; if(!m.inmueble) delete m.inmueble; if(!id){m.id=uid();m.creado=Date.now();D.movs.push(m); const pz=document.getElementById("pzc"); if(tipo==="gasto"&&pz&&pz.checked){ const n=Math.round(+val("pzn")||0); if(n>1){ delete m.meses; (D.plazos=D.plazos||[]).push({nombre:m.concepto||m.categoria, donde:(D.cuentas.find(c=>c.id===m.cuenta)||{}).nombre||"", cuota:m.importe, total:n, categoria:m.categoria, pagadas:[Object.assign({fecha:m.fecha,imp:m.importe},m.nota?{nota:m.nota}:{})]}); } } } mesSel=mesDe(m.fecha); }
         guardar(); pintar(); });
   const tg=document.getElementById("tg"), ti=document.getElementById("ti");
   const ponTipo=t=>{ tipo=t; tg.className="btn"+(t==="gasto"?"":" claro"); ti.className="btn"+(t==="ingreso"?"":" claro"); document.getElementById("mc").innerHTML=opciones(t); };
