@@ -239,7 +239,7 @@ label{font-size:15px}.chip{font-size:15px}.mv .nota{font-size:14px}.suave{font-s
 const CLAVE = "casa-papa-v1";               // ¡No cambiar! Aquí están los datos de siempre
 const CLAVE_TEMA = "casa-papa-tema";
 const CLAVE_AHORRO = "casa-papa-ahorro";
-const eur = n => (Math.round(n*100)/100).toLocaleString("es-ES",{style:"currency",currency:"EUR"});
+const eur = n => { const r=Math.round(n*100)/100, s=Math.abs(r).toFixed(2).split("."); return (r<0?"-":"")+s[0].replace(/\B(?=(\d{3})+(?!\d))/g,".")+","+s[1]+"\u00a0€"; };
 const eurC = n => Math.abs(n)>=1000 ? (Math.round(n/100)/10).toLocaleString("es-ES")+" mil €" : Math.round(n).toLocaleString("es-ES")+" €";
 const hoyISO = () => { const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); };
 const mesDe = f => f.slice(0,7);
@@ -738,10 +738,11 @@ function gasPartes(lista){ const G=lista.filter(m=>m.tipo==="gasto"), s=f=>G.fil
   return "Gastos anuales: <b>"+eur(s(m=>esAnualS(m.categoria)))+"</b><br>Gastos mensuales: <b>"+eur(s(m=>!esAnualS(m.categoria)))+"</b>"; }
 
 /* José 12-12: cajas de Aportado y Gastos como suma: dos líneas y TOTAL, sin más */
+function computoS(filas,tp,tg){ const d=tp-tg; return `<table class="sp-suma sp-comp"><tr class="suave"><td></td><td>Presup.</td><td>Gastado</td></tr>${filas.map(([n,p,g])=>`<tr><td>${n}</td><td>${eur(p)}</td><td>${eur(g)}</td></tr>`).join("")}<tr class="sp-sumat"><td>TOTAL</td><td>${eur(tp)}</td><td>${eur(tg)}</td></tr></table><div class="pie" style="margin-top:6px">${d<0?"Nos hemos pasado":"Nos sobra"} <b class="${clsS(d)}">${eur(Math.abs(d))}</b>${pctS(d,tp)} · presupuesto y gasto hasta hoy</div>`; }
 function sumaKpi(filas,total){ return `<table class="sp-suma">${filas.map(([n,v])=>`<tr><td>${n}</td><td>${eur(v)}</td></tr>`).join("")}<tr class="sp-sumat"><td>TOTAL</td><td>${eur(total)}</td></tr></table>`; }
 function apKpi(lista){ const I=lista.filter(m=>m.tipo==="ingreso"), P=(D.aportes||[]).map(a=>a.persona), tot=I.reduce((s,m)=>s+m.importe,0), f=P.map(p=>[esc(p),I.filter(m=>m.persona===p).reduce((s,m)=>s+m.importe,0)]), r=tot-f.reduce((s,x)=>s+x[1],0); if(Math.abs(r)>0.005) f.push(["Otros",r]); return sumaKpi(f,tot); }
 function gaKpi(lista){ const G=lista.filter(m=>m.tipo==="gasto"), s=fn=>G.filter(fn).reduce((t,m)=>t+m.importe,0); return sumaKpi([["Anuales",s(m=>esAnualS(m.categoria))],["Mensuales",s(m=>!esAnualS(m.categoria))]],s(()=>true)); }
-(()=>{ const st=document.createElement('style'); st.textContent='.sp-suma{width:100%;border-collapse:collapse;font-size:1.05rem;margin-top:6px}.sp-suma td{padding:3px 0;white-space:nowrap}.sp-suma td:last-child{text-align:right;font-weight:700}.sp-sumat td{border-top:2px solid currentColor;padding-top:6px;font-size:1.35rem;font-weight:800}'; document.head.appendChild(st); })();/* José 12-12: desde ya, grupo «Gastos casa» con su lista; los apuntes viejos de «Gastos de Alimentación» se quedan como están */
+(()=>{ const st=document.createElement('style'); st.textContent='.sp-suma{width:100%;border-collapse:collapse;font-size:1.05rem;margin-top:6px}.sp-suma td{padding:3px 0;white-space:nowrap}.sp-suma td:last-child{text-align:right;font-weight:700}.sp-sumat td{border-top:2px solid currentColor;padding-top:6px;font-size:1.35rem;font-weight:800}.sp-comp{font-size:.9rem;table-layout:auto}.sp-comp td{padding:3px 2px}.sp-comp td:nth-child(2){text-align:right;color:#6b7280}.sp-comp .sp-sumat td{font-size:1.1rem}.sp-ap td{font-size:1.1rem}.kp3{grid-template-columns:repeat(3,minmax(0,1fr))!important}@media(max-width:900px){.kp3{grid-template-columns:1fr!important}}'; document.head.appendChild(st); })();/* José 12-12: desde ya, grupo «Gastos casa» con su lista; los apuntes viejos de «Gastos de Alimentación» se quedan como están */
 function migrarCasaS(){ if(D._migCasa) return; D._migCasa=1; D.grupos=D.grupos||[]; let g=D.grupos.find(x=>x.nombre==="Alimentación"||x.nombre==="Gastos casa");
   if(!g){ g={nombre:"Gastos casa",icono:"🛒",cats:[]}; D.grupos.unshift(g); } g.nombre="Gastos casa"; g.icono="🛒";
   [["Alimentación","🛒"],["Transporte (autobús, taxi)","🚌"],["Droguería y limpieza","🧴"],["Varios de casa","🏠"]].forEach(([c,ic])=>{ if(!D.categorias.gasto.includes(c)) D.categorias.gasto.push(c); D.catInfo=D.catInfo||{}; if(!D.catInfo["gasto|"+c]) D.catInfo["gasto|"+c]={icono:ic,color:"#16a34a"}; D.grupos.forEach(x=>{ if(x!==g) x.cats=x.cats.filter(y=>y!==c); }); if(!g.cats.includes(c)) g.cats.push(c); });
@@ -814,7 +815,7 @@ function anual(){ const a=String(anioSel), ms=[...Array(12)].map((_,i)=>a+"-"+St
   const ap=aportP(f=>f.slice(0,4)===a), sob=ap.tot-contab;
   const empezado=a<=hm.slice(0,4), fin=a<hm.slice(0,4);
   const boxCierre = `<div class="tarjeta kpi"><span class="et">${fin?"Cierre del año":"Cierre previsto"}</span><div class="val ${clsS(desv)}">${sgn(desv)}</div>
-     <table class="sp-suma"><tr><td>Presupuesto</td><td>${eur(Pa)}</td></tr><tr><td>${fin?"Gastado":"Previsto"}</td><td>${eur(cierre)}</td></tr></table>
+     <table class="sp-suma"><tr><td>Presupuesto</td><td>${eur(Pa)}</td></tr><tr><td>${fin?"Gastado":"Previsto"}</td><td>${eur(cierre)}</td></tr><tr><td>Aportado</td><td>${eur(ap.tot)}</td></tr><tr class="sp-sumat sp-ap"><td>Aportado sobre presup.</td><td class="${clsS(ap.tot-Pa)}">${sgn(ap.tot-Pa)}</td></tr></table>
      <div class="pie" style="margin-top:6px">${desv<0?"Nos pasaremos":"Nos sobrará"}${pctS(desv,Pa)} del presupuesto${fin?"":`<br>Si seguimos gastando como hasta ahora: <b class="${clsS(desvR)}">${sgn(desvR)}</b>`}</div></div>`;
   // gráfica: presupuesto acumulado (gris) y gastado acumulado (azul); a trazos, lo que queda si va según presupuesto
   const W=880,H=520,L=110,T=20,B=55,R=16,pw=W-L-R,ph=H-T-B; let aP=[0],aG=[0]; M.forEach((t,i)=>{ aP.push(aP[i]+t.pres); aG.push(aG[i]+gasM[i]); });
@@ -830,13 +831,12 @@ function anual(){ const a=String(anioSel), ms=[...Array(12)].map((_,i)=>a+"-"+St
      return fut ? `<tr class="suave"><td>${MESES_S[i]}</td><td>${eur(M[i].pres)}</td><td>pendiente</td><td></td><td></td></tr>`
        : `<tr class="clic" onclick="modo='mes';mesSel='${x}';pintar()"><td>${MESES_S[i]}${cur?" <span class=\"suave\">(hasta hoy)</span>":""}</td><td>${eur(tocM[i])}</td><td>${eur(gasM[i])}</td><td class="${clsS(d)}">${sgn(d)}</td><td class="${clsS(acc)}"><b>${sgn(acc)}</b></td></tr>`; }).join("");
   V.innerHTML = avisoCopia() + barraVista() + `
-  <div class="rej kpis">
-    ${kpi("Contabilizado hasta hoy","","menos",sumaKpi([["Cada día",cD],["Recibos",cR],["Anuales",cA]],contab),"📒","var(--rojo2)")}
-    ${kpi("Pendiente hasta el 31-12","","",sumaKpi([["Cada día",pD],["Recibos",pR],["Anuales",pA]],pend)+`<div class="pie" style="margin-top:6px">Lo que queda, según el presupuesto</div>`,"⏳","var(--acento2)")}
+  <div class="rej kpis kp3">
+    ${kpi("Presupuesto del año","","",sumaKpi([["Consumo diario",Pd],["Recibos prorrat.",Pr],["Recibos anuales",Pan]],Pa),"🎯","var(--acento2)")}
+    ${kpi("Cómputo a la fecha","","",computoS([["Consumo diario",tD,cD],["Recibos prorrat.",tR,cR],["Recibos anuales",tA,cA]],tocHoy,contab),"📒","var(--rojo2)")}
     ${boxCierre}
-    ${kpi("Aportado en el año","","mas",ap.html+`<div class="pie" style="margin-top:6px">${sob>=0?"Sobran "+eur(sob):"Faltan "+eur(-sob)} después de lo gastado</div>`,"📈","var(--verde2)")}
   </div>
-  <div class="tarjeta" style="margin-bottom:18px"><div class="tcab"><div><h2>Cómo vamos en el año</h2><div class="sub">Todo incluido: cada día, recibos y anuales, acumulado mes a mes</div></div></div>
+  <div class="tarjeta" style="margin-bottom:18px"><div class="tcab"><div><h2>Cómo vamos en el año</h2><div class="sub">Todo incluido: consumo diario, recibos prorrateados y recibos anuales, acumulado mes a mes</div></div></div>
       <div class="graf"><svg viewBox="0 0 ${W} ${H}" role="img" style="font-size:24px">${g}</svg></div>
       <div class="sub">Línea gris discontinua: el presupuesto acumulado · <b style="color:#2563eb">línea azul</b>: lo gastado de verdad · azul a puntos: cómo acabaríamos si el resto va según presupuesto. Pasa el ratón por los puntos.</div></div>
   <div class="tarjeta" style="margin-bottom:18px"><div class="tcab"><div><h2>Mes a mes</h2><div class="sub">Lo que tocaba frente a lo gastado · pulsa un mes para abrirlo</div></div></div><div class="envoltura"><table class="tabla"><tr><th>Mes</th><th>Tocaba</th><th>Gastado</th><th>Diferencia</th><th>Acumulado</th></tr>${filas}
