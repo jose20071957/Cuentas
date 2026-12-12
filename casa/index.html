@@ -670,6 +670,13 @@ function pagarCuota(i){ const p=D.plazos[i]; abrir(`<button class="x" value="x">
 
 /* ---------- PRESUPUESTO DEL AÑO por categorías (José 11-12) ---------- */
 let abiertosA={};
+function donutPresS(a){ const cats=porCategoria(delAnio(a),"gasto"), ym=a+"-01", h=donut(cats,"gasto","GASTO ANUAL"), k=h.indexOf('<div class="leyenda">'); if(k<0) return h;
+  const nomS=c=>c==="Gastos de Alimentación"?"Gasto casa":c;
+  const ley=cats.map(x=>{ const i=info("gasto",x.c), L=limDe(x.c,ym)*12, d=x.v-L;
+    const pie = L>0.005 ? `Presup. ${eur(L)} · <b class="${d>0.005?"menos":"mas"}">${Math.abs(d)/L<0.0005?"":d>0.005?"+":"−"}${(Math.abs(d)/L*100).toLocaleString("es-ES",{maximumFractionDigits:1})} %</b>` : `<span class="suave">Sin presupuesto</span>`;
+    return `<div class="ley ley2"><span class="pt" style="background:${i.color}"></span><span>${i.icono}</span><div class="nom2"><div class="l1"><span class="nom">${esc(nomS(x.c))}</span><span class="im">${eur(x.v)}</span></div><div class="l2">${pie}</div></div></div>`; }).join("");
+  return h.slice(0,k)+`<div class="leyenda">${ley}</div></div>`; }
+(()=>{ const st=document.createElement('style'); st.textContent='.ley2{align-items:flex-start}.ley2 .pt{margin-top:7px}.nom2{flex:1;min-width:0}.nom2 .l1{display:flex;justify-content:space-between;gap:8px}.nom2 .l1 .nom{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.nom2 .l1 .im{width:auto;font-weight:700}.nom2 .l2{font-size:13px;color:var(--suave);margin-top:2px}'; document.head.appendChild(st); })();
 function presuAnioCaja(a){ const ym=a+"-01";
   const M=delAnio(a).filter(m=>m.tipo==="gasto");
   const gC=c=>M.filter(m=>m.categoria===c).reduce((s,m)=>s+m.importe,0), lA=c=>limDe(c,ym)*12;
@@ -840,7 +847,7 @@ function anual(){ const a=String(anioSel), ms=[...Array(12)].map((_,i)=>a+"-"+St
     <div class="tarjeta"><div class="tcab"><div><h2>Cómo vamos en el año</h2><div class="sub">Todo incluido: consumo diario, recibos prorrateados y recibos anuales, acumulado mes a mes</div></div></div>
       <div class="graf graf-anio"><svg viewBox="0 0 ${W} ${H}" role="img">${g}</svg></div>
       <div class="sub">Línea gris discontinua: el presupuesto acumulado · <b style="color:#2563eb">línea azul</b>: lo gastado de verdad · azul a puntos: cómo acabaríamos a la media de gasto. Pasa el ratón por los puntos.</div></div>
-    <div class="tarjeta" ><div class="tcab"><div><h2>Gastos del año por categoría</h2><div class="sub">Reparto de todo lo gastado en ${a}</div></div></div>${donut(porCategoria(delAnio(a),"gasto"),"gasto","GASTO ANUAL")}</div>
+    <div class="tarjeta" ><div class="tcab"><div><h2>Gastos del año por categoría</h2><div class="sub">Reparto de todo lo gastado en ${a}</div></div></div>${donutPresS(a)}</div>
   </div>
   <div class="tarjeta" style="margin-bottom:18px"><div class="tcab"><div><h2>Mes a mes</h2><div class="sub">Lo que tocaba frente a lo gastado · pulsa un mes para abrirlo</div></div></div><div class="envoltura"><table class="tabla"><tr><th>Mes</th><th>Tocaba</th><th>Gastado</th><th>Diferencia</th><th>Acumulado</th></tr>${filas}
       <tr><td><b>Hasta hoy</b></td><td><b>${eur(tocHoy)}</b></td><td><b>${eur(contab)}</b></td><td></td><td class="${clsS(tocHoy-contab)}"><b>${sgn(tocHoy-contab)}</b></td></tr>
