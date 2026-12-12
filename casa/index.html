@@ -641,7 +641,7 @@ function saldosInicio(){ const f0=(new Date().getFullYear()+(new Date().getMonth
      guardar(); pintar(); }); }
 /* ---------- FURGONETA DE NIEVES y PAGOS A PLAZOS (José 11-12) ---------- */
 const fF = f => f.slice(8,10)+"/"+f.slice(5,7)+"/"+f.slice(0,4);
-function furgoHtml(){ const F=D.furgoneta; if(!F) return "";
+function furgoHtml0(){ const F=D.furgoneta; if(!F) return "";
   const pg=F.pagos.slice().sort((a,b)=>a.fecha.localeCompare(b.fecha)), pagado=pg.reduce((s,p)=>s+p.imp,0), resto=Math.round((F.total-pagado)*100)/100, pc=F.total?Math.min(100,pagado/F.total*100):0;
   const anio=hoyISO().slice(0,4), esteAnio=pg.filter(p=>p.fecha.slice(0,4)===anio).reduce((s,p)=>s+p.imp,0);
   return `<div class="tarjeta"><h2>🚐 Furgoneta de Nieves</h2><div class="sub">Préstamo de ${eur(F.total)} · Nieves lo devuelve a cuenta</div>
@@ -653,7 +653,7 @@ function furgoHtml(){ const F=D.furgoneta; if(!F) return "";
       <tr><th>Fecha</th><th>Pago</th><th>Queda</th></tr>${(()=>{ let r=F.total; return pg.map(p=>{ r=Math.round((r-p.imp)*100)/100; return `<tr><td>${fF(p.fecha)}${p.nota?` <span class="suave">${esc(p.nota)}</span>`:""}</td><td>${eur(p.imp)}</td><td>${eur(r)}</td></tr>`; }).reverse().join(""); })()}</table></details></div>`; }
 function pagoFurgo(){ abrir(`<button class="x" value="x">×</button><h2>💶 Nieves paga a cuenta</h2><label>Importe (€)</label><input id="fi" type="number" inputmode="decimal" min="0.01" step="0.01" required><label>Fecha</label><input id="ff" type="date" value="${hoyISO()}" required><button class="btn ancho" value="ok">Guardar pago</button>`,
   v=>{ if(v!=="ok") return; const imp=Math.round(+val("fi")*100)/100; if(!(imp>0)) return; D.furgoneta.pagos.push({fecha:val("ff"),imp}); guardar(); pintar(); }); }
-function plazosHtml(){ const L=(D.plazos||[]); if(!L.length) return "";
+function plazosHtml0(){ const L=(D.plazos||[]); if(!L.length) return "";
   return `<div class="tarjeta"><h2>🧾 Pagos a plazos</h2>${L.map((p,i)=>{ const n=p.pagadas.length, queda=Math.round((p.total-n)*p.cuota*100)/100;
     return `<div class="pres" style="margin:10px 0"><div class="l1"><span class="nom"><b>${esc(p.nombre)}</b> <span class="suave">${esc(p.donde||"")}</span></span><b>${n} de ${p.total} cuotas</b></div>
       <div class="barra"><i style="width:${n/p.total*100}%"></i></div>
@@ -909,6 +909,24 @@ function avisoMesS(ym){ const a=ym.slice(0,4), nm=+ym.slice(5,7), hoy=hoyISO(), 
   <div class="tabla-env"><table class="sp-tab aviso-mes"><thead><tr><th>Pago</th><th>Cargo anterior</th><th>Llega</th><th>Este mes</th></tr></thead><tbody>${filas}</tbody>
   <tfoot><tr class="sp-sumat"><td colspan="3">${npend?`Por llegar (${npend} ${npend>1?"pagos":"pago"}, según el cargo anterior)`:"Todo llegado"}</td><td>${npend?`<b class="menos">${eur(pend)}</b>`:"✅"}</td></tr></tfoot></table></div></div>`; }
 (()=>{ const st=document.createElement('style'); st.textContent='.aviso-mes{width:100%;border-collapse:collapse}.aviso-mes th{text-align:left;font-size:12px;color:var(--suave);font-weight:700;padding:6px 8px;border-bottom:1px solid var(--linea)}.aviso-mes td{padding:9px 8px;border-bottom:1px solid var(--linea)}.aviso-mes tfoot td{border-top:2px solid #334155;border-bottom:0;font-weight:800;font-size:1rem}.aviso-mes td:last-child,.aviso-mes th:last-child{text-align:right}'; document.head.appendChild(st); })();
+/* José 12-12: Furgoneta y Pagos a plazos plegados con «abrir» para que el Panel quepa en una pantalla */
+let plegS={furgo:false,plz:false};
+function furgoHtml(){ const F=D.furgoneta; if(!F) return ""; const h=`<h2 class="clic" onclick="plegS.furgo=!plegS.furgo;pintar()">🚐 Furgoneta de Nieves ${btnA(plegS.furgo)}</h2>`;
+  if(plegS.furgo) return furgoHtml0().replace('<h2>🚐 Furgoneta de Nieves</h2>',h);
+  const pg=F.pagos.slice().sort((a,b)=>a.fecha.localeCompare(b.fecha)), pagado=pg.reduce((s,x)=>s+x.imp,0), resto=Math.round((F.total-pagado)*100)/100, ul=pg[pg.length-1];
+  return `<div class="tarjeta">${h}<div class="pleg-res"><span>Quedan <b>${eur(resto)}</b></span>${ul?`<span class="suave">último pago ${fF(ul.fecha)} · ${eur(ul.imp)}</span>`:""}</div></div>`; }
+function plazosHtml(){ const L=(D.plazos||[]); if(!L.length) return ""; const h=`<h2 class="clic" onclick="plegS.plz=!plegS.plz;pintar()">🧾 Pagos a plazos ${btnA(plegS.plz)}</h2>`;
+  if(plegS.plz) return plazosHtml0().replace('<h2>🧾 Pagos a plazos</h2>',h);
+  return `<div class="tarjeta">${h}${L.map(x=>{ const n=x.pagadas.length, q=Math.round((x.total-n)*x.cuota*100)/100; return `<div class="pleg-res"><span><b>${esc(x.nombre)}</b> · ${n} de ${x.total} cuotas</span><span class="${q>0?"menos":"mas"}">${q>0?"quedan "+eur(q):"pagado ✅"}</span></div>`; }).join("")}</div>`; }
+(()=>{ const st=document.createElement('style'); st.textContent='.pleg-res{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:10px 2px 2px;font-size:1.05rem}h2.clic{cursor:pointer}'; document.head.appendChild(st); })();
+/* José 12-12: copia de seguridad AUTOMÁTICA en el ordenador: al abrir la app, si hace 7 días o más (o nunca), se baja sola a Descargas;
+   el domingo, la tarea «Copias 2» la lleva a CUENTAS\Casa\COPIAS DE SEGURIDAD. En el móvil no (allí solo se mira). */
+function autoCopiaS(){ try{ if(!D||!D.movs||!D.movs.length) return; if(matchMedia("(pointer:coarse)").matches) return;
+  const dias=D.ultimaCopia?Math.floor((Date.now()-new Date(D.ultimaCopia))/864e5):null; if(dias!==null&&dias<7) return;
+  D.ultimaCopia=new Date().toISOString(); guardar();
+  descargar(`copia-cuentas-casa-${hoyISO()}-${new Date().toTimeString().slice(0,5).replace(":","h")}.json`,JSON.stringify(D,null,1),"application/json");
+  if(typeof pintar==="function") pintar(); }catch(e){} }
+window.addEventListener("load",()=>setTimeout(autoCopiaS,2500));
 /* ---------- APORTACIONES ---------- */
 function aportesHtml(ym){ const L=(D.aportes||[]);
   return L.map(a=>{ const pu=D.movs.filter(m=>m.persona===a.persona&&(m.tipo==="ingreso"||m.categoria==="A cuenta de "+a.persona)&&mesDe(m.fecha)===ym).reduce((s,m)=>s+(m.tipo==="ingreso"?m.importe:-m.importe),0), falta=Math.round((a.mensual-pu)*100)/100, pc=a.mensual?Math.min(100,pu/a.mensual*100):0;
