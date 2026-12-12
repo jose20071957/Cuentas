@@ -373,8 +373,9 @@ function mensual(){
   V.innerHTML = avisoCopia() + barraVista() + `
   <div class="rej kpis kp4">${kpisMesS(ym,m)}</div>
   <div class="tarjeta" id="movs" style="margin-bottom:18px">${listaMovimientos(ym,delMesTodo(ym))}</div>
-  <div class="rej">
-    <div class="tarjeta"><div class="tcab"><div><h2>Gastos por categoría <span class="sp-fecha">(${ym<mesDe(hoyISO())?"mes entero":"a "+hoyISO().split("-").reverse().join("-")})</span></h2><div class="sub">Pulsa un grupo para ver sus conceptos</div></div></div><div class="cats-mes"><div class="tarta-mes">${donut(porCategoria(m,"gasto"),"gasto","TOTAL GASTOS")}</div><div class="graf-mes">${graficaMesS(ym,true)}</div></div><div class="cats-tab">${catsMesS(ym)}</div></div>
+  <div class="rej dos mes-dos">
+    <div class="tarjeta"><div class="tcab"><div><h2>Gastos por categoría <span class="sp-fecha">(${ym<mesDe(hoyISO())?"mes entero":"a "+hoyISO().split("-").reverse().join("-")})</span></h2><div class="sub">Pulsa un grupo para ver sus conceptos</div></div></div><div class="tarta-mes">${donut(porCategoria(m,"gasto"),"gasto","TOTAL GASTOS")}</div><div class="cats-tab">${catsMesS(ym)}</div></div>
+    ${graficaMesS(ym)}
 
   </div>
 `;
@@ -881,7 +882,7 @@ function catsMesS(ym){ const T=limTab(ym), fr=fraccionMesS(ym), hm=mesDe(hoyISO(
   [...new Set(G.map(m=>m.categoria))].filter(c=>!usadas.has(c)).forEach(c=>{ const p=pC(c), ga=gC(c); tp+=p; tg+=ga; h+=fila(`${info("gasto",c).icono} ${esc(c)}`,p,ga); });
   const d=tp-tg;
   return `<table class="sp-tab sp-cats"><tr class="suave"><td></td><td>Presup. a hoy</td><td>Gastado</td><td>Diferencia</td><td>%</td></tr>${h}<tr class="sp-tot"><td>Total</td><td>${eur(tp)}</td><td>${eur(tg)}</td><td class="${clsS(d)}">${sgn(d)}</td><td class="${clsS(d)} sp-pc">${pct(tp,tg)}</td></tr></table>`; }
-(()=>{ const st=document.createElement('style'); st.textContent='.tarta-mes .leyenda{display:none}.tarta-mes .donut{justify-content:center}.cats-mes{display:flex;gap:28px;align-items:center;flex-wrap:wrap;margin-bottom:14px}.tarta-mes{flex:0 0 240px}.graf-mes{flex:1 1 480px;min-width:0}.graf-tit{margin:0 0 4px 4px}.graf-mes .sub{font-size:12px}.sp-cats td:not(:first-child){text-align:right;white-space:nowrap}.sp-cats .sp-pc{font-size:.85em;font-weight:700}.sp-cats td{padding:7px 4px}'; document.head.appendChild(st); })();
+(()=>{ const st=document.createElement('style'); st.textContent='.tarta-mes .leyenda{display:none}.tarta-mes .donut{justify-content:center}.mes-dos{align-items:start;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important}@media(max-width:900px){.mes-dos{grid-template-columns:1fr!important}}.tarta-mes{max-width:230px;margin:0 auto 10px}.mes-dos .sp-cats{font-size:.8rem;width:100%}.mes-dos .sp-cats td{padding:5px 2px}.mes-dos .sp-cats td+td{padding-left:6px}.mes-dos .sp-cats .sp-sub{white-space:nowrap}.graf-tit{margin:0 0 4px 4px}.graf-mes .sub{font-size:12px}.sp-cats td:not(:first-child){text-align:right;white-space:nowrap}.sp-cats .sp-pc{font-size:.85em;font-weight:700}.sp-cats td{padding:7px 4px}'; document.head.appendChild(st); })();
 /* ---------- APORTACIONES ---------- */
 function aportesHtml(ym){ const L=(D.aportes||[]);
   return L.map(a=>{ const pu=D.movs.filter(m=>m.persona===a.persona&&(m.tipo==="ingreso"||m.categoria==="A cuenta de "+a.persona)&&mesDe(m.fecha)===ym).reduce((s,m)=>s+(m.tipo==="ingreso"?m.importe:-m.importe),0), falta=Math.round((a.mensual-pu)*100)/100, pc=a.mensual?Math.min(100,pu/a.mensual*100):0;
