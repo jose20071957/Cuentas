@@ -613,7 +613,7 @@ function fijosAnioS(a){ const fj=fijosAnio(a), pr=fj.reduce((s,x)=>s+x.prev,0), 
     <tr class="sp-tot"><td>Total</td><td></td><td>${eur(pr)}</td><td>pagado ${eur(pg)} · falta ${eur(falta)}</td><td class="${clsS(d)}">${sgn(d)}</td></tr></table></div>`; }
 
 function saldos(){ migrarS(); migrarCasaS(); const ym=mesSel, a=ym.slice(0,4);
-  V.innerHTML = avisoCopia() + barraVista() + franjaS(ym) + `<div class="sp-rej">${recibosS(ym)}${furgoHtml()}${plazosHtml()}</div>`; }
+  V.innerHTML = avisoCopia() + barraVista() + franjaS(ym) + `<div class="sp-rej">${furgoHtml()}${plazosHtml()}</div>`; }
 
 function cargoTarjeta(){ const debe=Math.max(0,Math.round(-saldoCuenta("tarjeta")*100)/100);
   abrir(`<button class="x" value="x">×</button><h2>💳 Cargo de la tarjeta</h2><p class="suave">Lo que el banco ha cobrado de la tarjeta. Ya viene escrito lo que se debe; si el banco cobró otra cifra, cámbiala.</p>
