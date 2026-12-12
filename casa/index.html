@@ -775,7 +775,7 @@ function graficaMesS(ym,dentro){ const tm=tocMesS(ym), dm=diasMes(ym), h=hoyISO(
   Object.keys(T).filter(c=>esReciboS(c)).forEach(c=>{ const v=+T[c]||0; if(!v) return; let d=diaDe(c); if(!d){ if(ym<hm) d=dm; else return; } esc_[d]+=v; });
   fijosAnio(a).filter(x=>x.mes===mn&&x.est==="pag"&&ym<=hm).forEach(x=>{ esc_[diaDe(x.c)||1]+=x.prev; });
   const pres=[0]; let ac=0; for(let d=1;d<=dm;d++){ ac+=esc_[d]; pres[d]=tm.O*d/dm+ac; }
-  const W=880,H=470,L=110,T0=20,B=55,R=16,pw=W-L-R,ph=H-T0-B, mx=Math.max(pres[dm],tm.pres,...real.slice(0,co+1)); const {top,paso}=escala(mx||100);
+  const W=880,H=740,L=110,T0=20,B=55,R=16,pw=W-L-R,ph=H-T0-B, mx=Math.max(pres[dm],tm.pres,...real.slice(0,co+1)); const {top,paso}=escala(mx||100);
   const X=d=>L+d/dm*pw, Y=v=>T0+ph-v/top*ph; let s="";
   for(let v=0;v<=top+1e-9;v+=paso) s+=`<line class="eje" x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${L-8}" y="${Y(v)+5}" text-anchor="end">${eurC(v)}</text>`;
   [1,5,10,15,20,25,dm].forEach(d=>{ s+=`<text x="${X(d)}" y="${H-22}" text-anchor="middle">${d}</text>`; });
@@ -938,6 +938,8 @@ function listaConceptoS(){ const mt=document.getElementById("mt"), mc=document.g
   const poner=()=>{ dl.innerHTML=conceptosDeS(mc.value).slice(0,60).map(c=>`<option value="${esc(c)}">`).join(""); };
   if(!mc._lc){ mc._lc=1; mc.addEventListener("change",poner); } poner(); }
 new MutationObserver(()=>{ const mt=document.getElementById("mt"); if(mt&&!mt._lc){ mt._lc=1; listaConceptoS(); } }).observe(document.documentElement,{childList:true,subtree:true});
+(()=>{ const st=document.createElement('style'); st.textContent='.mes-dos{align-items:stretch!important}.mes-dos .cats-tab{max-height:270px;overflow-y:auto;scrollbar-width:thin;scrollbar-color:#94a3b8 transparent;border-bottom:1px solid var(--linea)}.mes-dos .cats-tab thead th{position:sticky;top:0;background:var(--tarjeta,#fff);z-index:1}'; document.head.appendChild(st); })();
+
 /* ---------- APORTACIONES ---------- */
 function aportesHtml(ym){ const L=(D.aportes||[]);
   return L.map(a=>{ const pu=D.movs.filter(m=>m.persona===a.persona&&(m.tipo==="ingreso"||m.categoria==="A cuenta de "+a.persona)&&mesDe(m.fecha)===ym).reduce((s,m)=>s+(m.tipo==="ingreso"?m.importe:-m.importe),0), falta=Math.round((a.mensual-pu)*100)/100, pc=a.mensual?Math.min(100,pu/a.mensual*100):0;
