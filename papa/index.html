@@ -1017,16 +1017,15 @@ function anualB4(){
    ${cajaB3("Entradas del año","💰",eur(ent),"mas",desgloseB3(todo,"ingreso")+`<div class="b3-f suave"><span>Media al mes</span><b>${eur(ent/conDatos)}</b></div>`)}
    ${cajaB3("Salidas del año","💸",eur(sal),"menos",desgloseB3(todo,"gasto")+`<div class="b3-f suave"><span>Media al mes</span><b>${eur(sal/conDatos)}</b></div>`)}
    ${cajaB3("Saldo del año","⚖️",(sdo>=0?"+":"−")+eur(Math.abs(sdo)),sdo>=0?"mas":"menos",`<div class="b3-f"><span>${sdo>=0?"Me sobra":"Gasto de más"}</span><b class="${sdo>=0?"mas":"menos"}">${ent>0?pct.toLocaleString("es-ES")+" %":"—"}</b></div><div class="b3-f"><span>de lo que ha entrado</span><b></b></div>`)}
-   ${cajaB3("Invertido y movido","📈",eur(invT),"",`<div class="b3-f"><span>Compras de inversión</span><b>${todo.filter(x=>x.categoria==="Inversión").length}</b></div><div class="b3-f"><span>🔁 Traspasos (${tras.length})</span><b>${eur(trT)}</b></div>`)}
   </div>
   <div class="b3-pie">Cifras de ${a} hasta el ${fmtF(fin)} · traspasos e inversiones no cuentan como salidas · la media cuenta solo los meses con apuntes (${conDatos})</div>
   <div class="rej dos-b">
     <div class="tarjeta"><div class="tcab"><div><h2>Mes a mes · ${a}</h2><div class="sub">Verde entra, rojo sale · pulsa un mes para verlo</div></div></div>${leyG()}<div class="graf">${barras(ms.map(mesCorto),[{v:I,c:"var(--verde)"},{v:G,c:"var(--rojo)"}],{maxG:44,clic:i=>`modo='mes';mesSel='${ms[i]}';pintar()`,titulo:i=>`${nombreMes(ms[i])}: entra ${eur(I[i])}, sale ${eur(G[i])}`})}</div></div>
     <div class="tarjeta"><div class="tcab"><div><h2>Gastos del año por categoría</h2><div class="sub">${a} hasta el ${fmtF(fin)} · de mayor a menor</div></div></div>${donut(porCategoria(delAnio(a),"gasto"),"gasto","SALIDAS")}</div>
   </div>
-  <div class="tarjeta"><div class="tcab"><div><h2>Detalle mensual de ${a}</h2><div class="sub">Pulsa una fila para abrir ese mes</div></div></div><div class="envoltura"><table class="tabla"><tr><th>Mes</th><th>Entradas</th><th>Salidas</th><th>Saldo</th><th>%</th><th>Invertido</th></tr>
-   ${ms.map((x,i)=>{const b=I[i]-G[i], hay=I[i]||G[i]||INV[i]; return `<tr class="clic" onclick="modo='mes';mesSel='${x}';pintar()"><td>${new Date(a,i,1).toLocaleDateString("es-ES",{month:"long"})}</td><td class="mas">${I[i]?eur(I[i]):"—"}</td><td class="menos">${G[i]?eur(G[i]):"—"}</td><td class="${b>=0?"mas":"menos"}">${hay?eur(b):"—"}</td><td>${I[i]>0?Math.round(b/I[i]*100)+" %":"—"}</td><td>${INV[i]?eur(INV[i]):"—"}</td></tr>`}).join("")}
-   <tr><td><b>Total</b></td><td class="mas"><b>${eur(ent)}</b></td><td class="menos"><b>${eur(sal)}</b></td><td class="${sdo>=0?"mas":"menos"}"><b>${eur(sdo)}</b></td><td><b>${ent>0?Math.round(sdo/ent*100)+" %":"—"}</b></td><td><b>${eur(invT)}</b></td></tr></table></div></div>`;
+  <div class="tarjeta"><div class="tcab"><div><h2>Detalle mensual de ${a}</h2><div class="sub">Pulsa una fila para abrir ese mes</div></div></div><div class="envoltura"><table class="tabla"><tr><th>Mes</th><th>Entradas</th><th>Salidas</th><th>Saldo</th><th>%</th></tr>
+   ${ms.map((x,i)=>{const b=I[i]-G[i], hay=I[i]||G[i]; return `<tr class="clic" onclick="modo='mes';mesSel='${x}';pintar()"><td>${new Date(a,i,1).toLocaleDateString("es-ES",{month:"long"})}</td><td class="mas">${I[i]?eur(I[i]):"—"}</td><td class="menos">${G[i]?eur(G[i]):"—"}</td><td class="${b>=0?"mas":"menos"}">${hay?eur(b):"—"}</td><td>${I[i]>0?Math.round(b/I[i]*100)+" %":"—"}</td></tr>`}).join("")}
+   <tr><td><b>Total</b></td><td class="mas"><b>${eur(ent)}</b></td><td class="menos"><b>${eur(sal)}</b></td><td class="${sdo>=0?"mas":"menos"}"><b>${eur(sdo)}</b></td><td><b>${ent>0?Math.round(sdo/ent*100)+" %":"—"}</b></td></tr></table></div></div>`;
 }
 
 /* ===== BLOQUE 5 (José 13-12): PATRIMONIO al estilo de casa; las compras de inversión apuntadas (con títulos) entran solas en la cartera ===== */
