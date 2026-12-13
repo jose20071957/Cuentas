@@ -705,7 +705,7 @@ function ponPrecios(){ const P=D.patri;
 /* ===== BLOQUE 1 (José 13-12): cuentas y cuatro tipos de apunte ===== */
 const GRUPOS_B1={
  gasto:[["🏠 Casa",["Casa (lo que pongo)"]],
-  ["🧍 Mis gastos",["Súper y bebida","Bares y ocio","Cenas especiales","Libros","Hogar","Regalos","Ropa","Salud","Taxis","Suscripciones e informática","Música (ensayo)","Teléfono de Jose","Garaje y furgoneta","Impuestos","Otros"]],
+  ["🧍 Mis gastos",["Súper y bebida","Bares y ocio","Cenas especiales","Libros","Hogar","Regalos","Ropa","Salud","Taxis","Suscripciones e informática","Música (ensayo)","Peluquería","Teléfono de Jose","Garaje y furgoneta","Impuestos","Otros"]],
   ["🏢 Inmuebles",["Velázquez (bajo)","Democracia (piso)"]]],
  ingreso:[["📅 Fijas",["Pensión","Alquiler piso","Bajo (Alex)"]],
   ["↩️ Devoluciones",["Devuelve Jessi","Devuelve Nieves","Devuelve Jose","Devolución"]],
@@ -842,18 +842,18 @@ function grupoDeB3(t,c){ const g=GRUPOS_B1[t].find(([n,cs])=>cs.includes(c)); re
 /* José 13-12: Hogar, Regalos y Cenas especiales suben al nivel de Casa */
 const ARRIBA_B3={"Hogar":"🛋️ Hogar","Regalos":"🎁 Regalos","Cenas especiales":"🍽️ Cenas especiales"}, SIEMPRE_B3=["🎁 Regalos","🍽️ Cenas especiales"];
 function gB3(t,c){ return (t==="gasto"&&ARRIBA_B3[c])||grupoDeB3(t,c); }
-function ordenB3(t){ const b=GRUPOS_B1[t].map(([g])=>g); if(t!=="gasto") return b.concat(["Otras"]); const casa=b.filter(g=>g.includes("Casa")), resto=b.filter(g=>!g.includes("Casa")); return casa.concat(Object.values(ARRIBA_B3),resto,["Otras"]); }
+function ordenB3(t){ const b=GRUPOS_B1[t].map(([g])=>g); if(t!=="gasto") return b.concat(["Otras"]); const casa=b.filter(g=>g.includes("Casa")), resto=b.filter(g=>!g.includes("Casa")); const A=Object.values(ARRIBA_B3), mg=resto.filter(g=>g.includes("Mis gastos")); return casa.concat([A[0]],mg,A.slice(1),resto.filter(g=>!g.includes("Mis gastos")),["Otras"]); }
 function desgloseB3(arr,t){ const o={}; arr.filter(x=>x.tipo===t&&cuenta_(x)).forEach(x=>{ const g=gB3(t,x.categoria); o[g]=(o[g]||0)+x.importe; });
   return ordenB3(t).filter(g=>o[g]||(t==="gasto"&&SIEMPRE_B3.includes(g))).map(g=>{ const esG=(t==="gasto"&&g.includes("Mis gastos")), abre=(t==="ingreso"&&(g.includes("Fijas")||g.includes("Devoluciones")))||(t==="gasto"&&g.includes("Hogar"))||esG; if(!abre) return `<div class="b3-f"><span>${g}</span><b>${eur(o[g]||0)}</b></div>`;
     if(esG){ const k="gastos", ab=!!abiertoB3[k], s={}; arr.filter(x=>x.tipo===t&&cuenta_(x)&&gB3(t,x.categoria)===g).forEach(x=>{ const n=subGrupoB3(x.categoria); s[n]=(s[n]||0)+x.importe; });
-      return `<div class="b3-f b3-abre" onclick="togB3('gastos')" title="Pulsa para ver el reparto"><span>${ab?"▾":"▸"} ${g}</span><b>${eur(o[g])}</b></div>`+(ab?`<div class="b3-det">${SUB_B3.map(([n])=>n).concat(["❔ Sin grupo"]).filter(n=>s[n]||n.includes("Informática")).map(n=>`<div class="b3-f"><span>${n}</span><b>${eur(s[n]||0)}</b></div>`).join("")}</div>`:""); }
+      return `<div class="b3-f b3-abre" onclick="togB3('gastos')" title="Pulsa para ver el reparto"><span>${ab?"▾":"▸"} ${g}</span><b>${eur(o[g])}</b></div>`+(ab?`<div class="b3-det">${SUB_B3.map(([n])=>n).concat(["❔ Sin grupo"]).filter(n=>s[n]||n.includes("Informática")).map(n=>{ const L=arr.filter(x=>x.tipo===t&&cuenta_(x)&&gB3(t,x.categoria)===g&&subGrupoB3(x.categoria)===n).sort((p,q)=>p.fecha<q.fecha?-1:1); if(!L.length) return `<div class="b3-f"><span>${n}</span><b>${eur(s[n]||0)}</b></div>`; const k2="sub:"+n, a2=!!abiertoB3[k2]; return `<div class="b3-f b3-abre" onclick="togB3('${k2.replace(/'/g,"")}')" title="Pulsa para ver los apuntes"><span>${a2?"▾":"▸"} ${n}</span><b>${eur(s[n])}</b></div>`+(a2?`<div class="b3-det">${L.map(x=>`<div class="b3-f"><span>${esc(/^(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)$/i.test((x.concepto||"").trim())?x.categoria+" "+x.concepto.trim().toLowerCase():(x.concepto||x.categoria))}</span><b>${eur(x.importe)}</b></div>`).join("")}</div>`:""); }).join("")}</div>`:""); }
     const kk=g.includes("Hogar")?"hogar":g.includes("Devoluciones")?"devol":"fijas", ab=!!abiertoB3[kk], L=arr.filter(x=>x.tipo===t&&cuenta_(x)&&gB3(t,x.categoria)===g).sort((p,q)=>p.fecha<q.fecha?-1:1);
     return `<div class="b3-f b3-abre" onclick="togB3('${kk}')" title="Pulsa para ver los apuntes"><span>${ab?"▾":"▸"} ${g}</span><b>${eur(o[g])}</b></div>`+(ab?`<div class="b3-det">${L.map(x=>`<div class="b3-f"><span>${esc(cortoB3(kk,x))}</span><b>${eur(x.importe)}</b></div>`).join("")}</div>`:""); }).join(""); }
 /* José 13-12: en lo abierto, solo «Jessi diciembre», sin fecha ni nombres largos */
 function cortoB3(kk,x){ const c=(x.concepto||"").trim(); if(kk==="hogar") return c||x.categoria; let n=x.categoria.replace(/^Devuelve /,"").replace(/^Bajo \((.*)\)$/,"$1"); if(x.persona&&kk==="fijas"&&/Bajo/.test(x.categoria)) n=x.persona; return c&&c.toLowerCase()!==n.toLowerCase()?n+" "+c.charAt(0).toLowerCase()+c.slice(1):n; }
 let abiertoB3={}; function togB3(k){ abiertoB3[k]=!abiertoB3[k]; pintar(); }
 /* José 13-12: «Mis gastos» se abre en cuatro grupos */
-const SUB_B3=[["🛒 Día a día",["Súper y bebida","Bares y ocio","Taxis","Otros"]],["🧍 Personal",["Ropa","Salud","Libros","Música (ensayo)"]],["💻 Informática y suscripciones",["Suscripciones e informática"]],["📄 Recibos y fijos",["Teléfono de Jose","Garaje y furgoneta","Impuestos"]]];
+const SUB_B3=[["🍺 Bares y alcohol",["Súper y bebida","Bares y ocio","Taxis","Otros"]],["🧍 Personal",["Ropa","Salud","Libros","Música (ensayo)","Peluquería"]],["💻 Informática y suscripciones",["Suscripciones e informática"]],["📄 Recibos y fijos",["Teléfono de Jose","Garaje y furgoneta","Impuestos"]]];
 function subGrupoB3(c){ const f=SUB_B3.find(([,cs])=>cs.includes(c)); return f?f[0]:"❔ Sin grupo"; }
 function cajaB3(et,ico,val,cls,cuerpo){ return `<div class="tarjeta b3-k"><div class="b3-cab"><span class="b3-et">${et}</span><span class="b3-ico">${ico}</span></div><div class="b3-val ${cls}">${val}</div>${cuerpo}</div>`; }
 function mensualB3(){
