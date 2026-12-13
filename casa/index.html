@@ -959,6 +959,32 @@ function migrarAlimS(){ if(D._migAlim) return; const O="Gastos de Alimentación"
   if(D.retiradas) delete D.retiradas[O]; if(D.catInfo){ const ci=D.catInfo["gasto|"+O]; if(ci&&!D.catInfo["gasto|"+N]) D.catInfo["gasto|"+N]=ci; delete D.catInfo["gasto|"+O]; }
   guardar(); }
 setTimeout(()=>{ try{ if(typeof D!=="undefined"&&D&&D.movs&&!D._migAlim){ migrarAlimS(); pintar(); } }catch(e){} },0);
+/* José 13-12: el MÓVIL = una sola pantalla «de viaje»: saldos, gasto de cada día del mes, botón Apuntar y últimos apuntes. Lo demás, en «Ver gráficas y todo». */
+function sencilloViajeS(){
+  const ym=mesDe(hoyISO()), t=tocMesS(ym), b=saldoCuenta("banco"), mo=saldoCuenta("monederito"), tj=saldoCuenta("tarjeta"), tot=b+mo+tj;
+  const toc=t.dT, gas=t.gD, dif=toc-gas, tope=Math.max(t.O,gas,1), pc=toc>0?Math.round(Math.abs(dif)/toc*100):0;
+  const ult=D.movs.filter(x=>x.cuenta!=="aparte"||true).slice().sort((a,b)=>b.fecha.localeCompare(a.fecha)||(b.creado||0)-(a.creado||0)).slice(0,12);
+  V.innerHTML=`<div class="vj">
+  <div class="tarjeta vj-c"><div class="vj-t">Saldos</div>
+    <div class="vj-sal"><div>🏦 Banco<b>${eur(b)}</b></div><div>👛 Monedero<b>${eur(mo)}</b></div><div>💳 Tarjeta<b>${eur(tj)}</b></div></div>
+    <div class="vj-tot">Total <b>${eur(tot)}</b></div></div>
+  <div class="tarjeta vj-c"><div class="vj-t">Gasto de cada día · ${nombreMes(ym).split(" ")[0]}</div>
+    <div class="vj-f"><span>Tocaba hasta hoy</span><b>${eur(toc)}</b></div>
+    <div class="vj-f"><span>Gastado</span><b>${eur(gas)}</b></div>
+    <div class="vj-barra"><i class="${dif<0?"r":"v"}" style="width:${Math.min(100,gas/tope*100).toFixed(1)}%"></i><em style="left:${Math.min(100,toc/tope*100).toFixed(1)}%"></em></div>
+    <div class="vj-f"><span class="${dif<0?"menos":"mas"}">${Math.abs(dif)<0.005?"Justo lo previsto":dif<0?"Nos hemos pasado":"Nos sobra"}</span><b class="${dif<0?"menos":"mas"}">${eur(Math.abs(dif))} · ${dif<0?"+":"−"}${pc} %</b></div>
+    <div class="vj-pie">Presupuesto del mes: ${eur(t.O)} (sin recibos ni anuales)</div></div>
+  <button class="btn vj-ap" onclick="editar()">＋ Apuntar</button>
+  <div class="tarjeta vj-c"><div class="vj-t">Últimos apuntes</div><div class="vj-l">${ult.map(x=>`<div onclick="editar('${x.id}')"><span>${esc(x.categoria)}${x.concepto&&x.concepto!==x.categoria?" · "+esc(x.concepto):""}<small>${fmtF(x.fecha)} · ${esc(((D.cuentas.find(c=>c.id===x.cuenta)||{}).nombre||"").replace(/^\S+\s/,""))}</small></span><b class="${x.tipo==="ingreso"?"mas":""}">${x.tipo==="ingreso"?"+":"−"}${eur(x.importe)}</b></div>`).join("")||`<div class="vacio">Aún no hay nada apuntado.</div>`}</div></div>
+  <button class="btn claro btnver" onclick="verTodo=true;pintar()">📊 Ver gráficas y todo</button></div>`;
+}
+sencillo=sencilloViajeS;
+(function(){ const st=document.createElement("style"); st.textContent=`.vj .vj-c{padding:10px 14px!important;margin:0 0 8px!important}.vj-t{font-size:12px;font-weight:700;opacity:.65;text-transform:uppercase;letter-spacing:.04em;margin-bottom:4px}
+.vj-sal{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;text-align:center}.vj-sal div{font-size:13px;opacity:.85}.vj-sal b{display:block;font-size:18px;opacity:1}
+.vj-tot{text-align:center;margin-top:6px}.vj-tot b{font-size:20px}.vj-f{display:flex;justify-content:space-between;gap:8px;margin:2px 0}
+.vj-barra{height:10px;background:var(--linea,#e4e9e7);border-radius:6px;position:relative;margin:8px 0 4px}.vj-barra i{position:absolute;left:0;top:0;bottom:0;border-radius:6px}.vj-barra i.r{background:#c8263f}.vj-barra i.v{background:#16804a}.vj-barra em{position:absolute;top:-3px;bottom:-3px;width:2px;background:currentColor}
+.vj-pie{text-align:center;font-size:12px;opacity:.65;margin-top:4px}.vj-ap{display:block;width:100%;padding:14px;font-size:20px;margin:0 0 8px}
+.vj-l{max-height:215px;overflow-y:auto}.vj-l>div{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--linea,#eef1ef);cursor:pointer}.vj-l small{display:block;font-size:12px;opacity:.65}.vj .btnver{margin:4px 0 10px}`; document.head.appendChild(st); })();
 /* ---------- APORTACIONES ---------- */
 function aportesHtml(ym){ const L=(D.aportes||[]);
   return L.map(a=>{ const pu=D.movs.filter(m=>m.persona===a.persona&&(m.tipo==="ingreso"||m.categoria==="A cuenta de "+a.persona)&&mesDe(m.fecha)===ym).reduce((s,m)=>s+(m.tipo==="ingreso"?m.importe:-m.importe),0), falta=Math.round((a.mensual-pu)*100)/100, pc=a.mensual?Math.min(100,pu/a.mensual*100):0;
