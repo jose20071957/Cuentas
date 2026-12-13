@@ -1044,10 +1044,9 @@ function patrimonioB5(){
   const reparto=[{n:"Bienes (piso, bajo, furgoneta)",v:bienes,c:"#6366f1"},{n:"Me deben",v:deben,c:"#f97316"},{n:"Dinero en cuentas",v:dinero,c:"#10b981"},{n:"Inversiones",v:valor,c:"#0ea5e9"}];
   V.innerHTML = barraVista() + `
   <div class="b3-cajas">
-   ${cajaB3("Mi patrimonio","🏦",eur(total_),"azul",f("Dinero",eur(dinero))+f("Inversiones",eur(valor))+f("Me deben",eur(deben))+f("Bienes",eur(bienes))+(falta?f("Falta poner en casa","−"+eur(falta),"menos"):""))}
+   ${cajaB3("Mi patrimonio","🏦",eur(total_),"azul",f("Dinero",eur(dinero))+f("Inversiones",eur(valor))+`<div class="b3-f b3-abre" onclick="togB3('pat:deben')" title="Pulsa para ver quién"><span>${abiertoB3["pat:deben"]?"▾":"▸"} Me deben</span><b>${eur(deben)}</b></div>`+(abiertoB3["pat:deben"]?`<div class="b3-det">${P.prestamos.map(p=>f(esc(p.nombre)+(p.nota?` <small class="suave">· ${esc(p.nota)}</small>`:""),eur(pendiente(p)))).join("")+personasConDeuda().filter(x=>x.debe>0.005).map(x=>f(esc(x.p)+` <small class="suave">· cuotas y recibos</small>`,eur(x.debe))).join("")}</div>`:"")+f("Bienes",eur(bienes))+(falta?f("Falta poner en casa","−"+eur(falta),"menos"):""))}
    ${cajaB3("Dinero en cuentas","💶",eur(dinero),"mas",cuentasV().map(c=>f(esc(c.nombre),eur(saldoCuenta(c.id)),saldoCuenta(c.id)<0?"menos":"")).join(""))}
    ${cajaB3("Inversiones hoy","📈",eur(valor),gan>=0?"mas":"menos",f("Me costaron",eur(coste))+f(gan>=0?"Gano":"Pierdo",(gan>=0?"+":"−")+eur(Math.abs(gan)),gan>=0?"mas":"menos")+f("En %",(coste?(gan/coste*100).toLocaleString("es-ES",{maximumFractionDigits:1}):"0")+" %",gan>=0?"mas":"menos"))}
-   ${cajaB3("Me deben","🤝",eur(deben),"",P.prestamos.map(p=>f(esc(p.nombre),eur(pendiente(p)))).join("")+personasConDeuda().filter(x=>x.debe>0.005).map(x=>f(esc(x.p),eur(x.debe))).join(""))}
   </div>
   <div class="b3-pie">Dinero a ${fmtF(hoy)} · inversiones con los precios del ${fmtF(P.fechaPrecios)}</div>
   <div class="rej dos-b">
