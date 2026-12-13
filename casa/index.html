@@ -974,7 +974,7 @@ function sencilloViajeS(){
     <div class="vj-barra"><i class="${dif<0?"r":"v"}" style="width:${Math.min(100,gas/tope*100).toFixed(1)}%"></i><em style="left:${Math.min(100,toc/tope*100).toFixed(1)}%"></em></div>
     <div class="vj-f"><span class="${dif<0?"menos":"mas"}">${Math.abs(dif)<0.005?"Justo lo previsto":dif<0?"Nos hemos pasado":"Nos sobra"}</span><b class="${dif<0?"menos":"mas"}">${eur(Math.abs(dif))} · ${dif<0?"+":"−"}${pc} %</b></div>
     <div class="vj-pie">Presupuesto del mes: ${eur(t.O)} (sin recibos ni anuales)</div></div>
-  <button class="btn vj-ap" onclick="editar()">＋ Apuntar</button>
+  
   <div class="tarjeta vj-c"><div class="vj-t">Últimos apuntes</div><div class="vj-l">${ult.map(x=>`<div onclick="editar('${x.id}')"><span>${esc(x.categoria)}${x.concepto&&x.concepto!==x.categoria?" · "+esc(x.concepto):""}<small>${fmtF(x.fecha)} · ${esc(((D.cuentas.find(c=>c.id===x.cuenta)||{}).nombre||"").replace(/^\S+\s/,""))}</small></span><b class="${x.tipo==="ingreso"?"mas":""}">${x.tipo==="ingreso"?"+":"−"}${eur(x.importe)}</b></div>`).join("")||`<div class="vacio">Aún no hay nada apuntado.</div>`}</div></div>
   <button class="btn claro btnver" onclick="verTodo=true;pintar()">📊 Ver gráficas y todo</button></div>`;
 }
