@@ -855,7 +855,7 @@ let abiertoB3={}; function togB3(k){ abiertoB3[k]=!abiertoB3[k]; pintar(); }
 /* José 13-12: «Mis gastos» se abre en cuatro grupos */
 const SUB_B3=[["🍺 Bares y alcohol",["Súper y bebida","Bares y ocio","Taxis","Otros"]],["🧍 Personal",["Ropa","Salud","Libros","Música (ensayo)","Peluquería"]],["💻 Informática y suscripciones",["Suscripciones e informática"]],["📄 Recibos y fijos",["Teléfono de Jose","Garaje y furgoneta","Impuestos"]]];
 function subGrupoB3(c){ const f=SUB_B3.find(([,cs])=>cs.includes(c)); return f?f[0]:"❔ Sin grupo"; }
-function cajaB3(et,ico,val,cls,cuerpo){ return `<div class="tarjeta b3-k"><div class="b3-cab"><span class="b3-et">${et}</span><span class="b3-ico">${ico}</span></div><div class="b3-val ${cls}">${val}</div>${cuerpo}</div>`; }
+function cajaB3(et,ico,val,cls,cuerpo){ const k="kpi:"+et, ab=!!abiertoB3[k]; return `<div class="tarjeta b3-k"><div class="b3-cab"><span class="b3-et">${et}</span><span class="b3-ico">${ico}</span></div><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div class="b3-val ${cls}">${val}</div><button class="btn claro" style="padding:6px 12px;white-space:nowrap" onclick="togB3('${k}')">${ab?"▴ cerrar":"▾ abrir"}</button></div>${ab?cuerpo:""}</div>`; } /* José 13-12: las tres cajas del mes, cerradas con «abrir» */
 function mensualB3(){
   const ym=mesSel, todo=delMesTodo(ym), hoy=hoyISO();
   const ent=total(todo,"ingreso"), sal=total(todo,"gasto"), sdo=ent-sal;
