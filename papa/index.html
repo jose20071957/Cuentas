@@ -868,7 +868,6 @@ function mensualB3(){
    ${cajaB3("Entradas del mes","💰",eur(ent),"mas",desgloseB3(todo,"ingreso")||`<div class="suave">Sin entradas</div>`)}
    ${cajaB3("Salidas del mes","💸",eur(sal),"menos",desgloseB3(todo,"gasto")||`<div class="suave">Sin salidas</div>`)}
    ${cajaB3("Saldo del mes","⚖️",(sdo>=0?"+":"−")+eur(Math.abs(sdo)),sdo>=0?"mas":"menos",`<div class="b3-f"><span>${sdo>=0?"Me sobra":"Gasto de más"}</span><b class="${sdo>=0?"mas":"menos"}">${ent>0?pct.toLocaleString("es-ES")+" %":"—"}</b></div><div class="b3-f"><span>de lo que ha entrado</span><b></b></div>`)}
-   ${cajaB3("Invertido y movido","📈",eur(invT),"",`<div class="b3-f"><span>Compras de inversión</span><b>${inv.length}</b></div><div class="b3-f"><span>🔁 Traspasos (${tras.length})</span><b>${eur(trT)}</b></div>`)}
   </div>
   <div class="b3-pie">Cifras de ${nombreMes(ym)} hasta el ${fmtF(fin)} · traspasos e inversiones no cuentan como salidas</div>
   <div class="tarjeta" id="movs">${listaMovimientos(ym,todo)}</div>
@@ -912,6 +911,15 @@ function deudasHtml(){
     return cab+`<div class="b3-det">${lc}<div class="suave" style="margin:4px 0 2px">Recibos que le adelanto</div>${lr}</div>`; }).join("");
   return html+`<div class="fila"><span><b>Total que me deben</b></span><b>${eur(total)}</b></div><p class="suave" style="margin:8px 0 0">Al pagar un recibo suyo, marca «me lo devuelve» y su nombre; cuando te lo pague, apúntalo como «Devolución» con su nombre.</p>`;
 }
+
+/* José 13-12: fuera «Invertido y movido»; las tres cajas más grandes, separadas y centradas */
+document.head.insertAdjacentHTML("beforeend",`<style>
+@media (min-width:900px){ .b3-cajas{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:32px!important;max-width:1300px;margin:0 auto} }
+.b3-k{padding:22px 24px!important}
+.b3-val{font-size:34px!important}
+.b3-et{font-size:15px!important}
+.b3-f{font-size:17px!important;padding:5px 0!important}
+</style>`);
 /* ===== BLOQUE 4 (José 13-12): VISTA ANUAL al estilo de casa — mismas cuatro cajas que el mes, luego gráficas y la tabla ===== */
 function anualB4(){
   const a=anioSel, ms=[...Array(12)].map((_,i)=>a+"-"+String(i+1).padStart(2,"0")), hoy=hoyISO();
