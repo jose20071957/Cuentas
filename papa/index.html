@@ -705,7 +705,7 @@ function ponPrecios(){ const P=D.patri;
 /* ===== BLOQUE 1 (José 13-12): cuentas y cuatro tipos de apunte ===== */
 const GRUPOS_B1={
  gasto:[["🏠 Casa",["Casa (lo que pongo)"]],
-  ["🧍 Mis gastos",["Súper y bebida","Bares y ocio","Libros","Hogar","Regalos","Ropa","Salud","Taxis","Suscripciones e informática","Música (ensayo)","Teléfono de Jose","Garaje y furgoneta","Impuestos","Otros"]],
+  ["🧍 Mis gastos",["Súper y bebida","Bares y ocio","Cenas especiales","Libros","Hogar","Regalos","Ropa","Salud","Taxis","Suscripciones e informática","Música (ensayo)","Teléfono de Jose","Garaje y furgoneta","Impuestos","Otros"]],
   ["🏢 Inmuebles",["Velázquez (bajo)","Democracia (piso)"]]],
  ingreso:[["📅 Fijas",["Pensión","Alquiler piso","Bajo (Alex)"]],
   ["↩️ Devoluciones",["Devuelve Jessi","Devuelve Nieves","Devuelve Jose","Devolución"]],
@@ -840,10 +840,15 @@ function panelB2(){
 /* ===== BLOQUE 3 (José 13-12): VISTA MENSUAL al estilo de casa — totales con su desglose, apuntes justo debajo, cajas justas ===== */
 function grupoDeB3(t,c){ const g=GRUPOS_B1[t].find(([n,cs])=>cs.includes(c)); return g?g[0]:"Otras"; }
 function desgloseB3(arr,t){ const o={}; arr.filter(x=>x.tipo===t&&cuenta_(x)).forEach(x=>{ const g=grupoDeB3(t,x.categoria); o[g]=(o[g]||0)+x.importe; });
-  return GRUPOS_B1[t].map(([g])=>g).concat(["Otras"]).filter(g=>o[g]).map(g=>{ const abre=(t==="ingreso"&&g.includes("Fijas")); if(!abre) return `<div class="b3-f"><span>${g}</span><b>${eur(o[g])}</b></div>`;
-    const ab=!!abiertoB3[g], L=arr.filter(x=>x.tipo===t&&cuenta_(x)&&grupoDeB3(t,x.categoria)===g).sort((p,q)=>p.fecha<q.fecha?-1:1);
+  return GRUPOS_B1[t].map(([g])=>g).concat(["Otras"]).filter(g=>o[g]).map(g=>{ const esG=(t==="gasto"&&g.includes("Mis gastos")), abre=(t==="ingreso"&&g.includes("Fijas"))||esG; if(!abre) return `<div class="b3-f"><span>${g}</span><b>${eur(o[g])}</b></div>`;
+    if(esG){ const k="gastos", ab=!!abiertoB3[k], s={}; arr.filter(x=>x.tipo===t&&cuenta_(x)&&grupoDeB3(t,x.categoria)===g).forEach(x=>{ const n=subGrupoB3(x.categoria); s[n]=(s[n]||0)+x.importe; });
+      return `<div class="b3-f b3-abre" onclick="togB3('gastos')" title="Pulsa para ver el reparto"><span>${ab?"▾":"▸"} ${g}</span><b>${eur(o[g])}</b></div>`+(ab?`<div class="b3-det">${SUB_B3.map(([n])=>n).concat(["❔ Sin grupo"]).filter(n=>s[n]||n.includes("Regalos")||n.includes("Cenas")||n.includes("Informática")).map(n=>`<div class="b3-f"><span>${n}</span><b>${eur(s[n]||0)}</b></div>`).join("")}<div class="b3-f b3-dtot"><span>Total mis gastos</span><b>${eur(o[g])}</b></div></div>`:""); }
+    const ab=!!abiertoB3["fijas"], L=arr.filter(x=>x.tipo===t&&cuenta_(x)&&grupoDeB3(t,x.categoria)===g).sort((p,q)=>p.fecha<q.fecha?-1:1);
     return `<div class="b3-f b3-abre" onclick="togB3('${"fijas"}')" title="Pulsa para ver los apuntes"><span>${ab?"▾":"▸"} ${g}</span><b>${eur(o[g])}</b></div>`+(ab?`<div class="b3-det">${L.map(x=>`<div class="b3-f"><span>${x.fecha.slice(8,10)}/${x.fecha.slice(5,7)} · ${esc(x.categoria)}${x.concepto?` <small class="suave">${esc(x.concepto)}</small>`:""}</span><b>${eur(x.importe)}</b></div>`).join("")}<div class="b3-f b3-dtot"><span>Total fijas</span><b>${eur(o[g])}</b></div></div>`:""); }).join(""); }
-let abiertoB3={}; function togB3(k){ const g=GRUPOS_B1.ingreso.map(([n])=>n).find(n=>n.includes("Fijas")); abiertoB3[g]=!abiertoB3[g]; pintar(); }
+let abiertoB3={}; function togB3(k){ abiertoB3[k]=!abiertoB3[k]; pintar(); }
+/* José 13-12: «Mis gastos» se abre en cuatro grupos */
+const SUB_B3=[["🛒 Día a día",["Súper y bebida","Bares y ocio","Taxis","Otros"]],["🛋️ Hogar",["Hogar"]],["🧍 Personal",["Ropa","Salud","Libros","Música (ensayo)"]],["💻 Informática y suscripciones",["Suscripciones e informática"]],["📄 Recibos y fijos",["Teléfono de Jose","Garaje y furgoneta","Impuestos"]],["🎁 Regalos",["Regalos"]],["🍽️ Cenas especiales",["Cenas especiales"]]];
+function subGrupoB3(c){ const f=SUB_B3.find(([,cs])=>cs.includes(c)); return f?f[0]:"❔ Sin grupo"; }
 function cajaB3(et,ico,val,cls,cuerpo){ return `<div class="tarjeta b3-k"><div class="b3-cab"><span class="b3-et">${et}</span><span class="b3-ico">${ico}</span></div><div class="b3-val ${cls}">${val}</div>${cuerpo}</div>`; }
 function mensualB3(){
   const ym=mesSel, todo=delMesTodo(ym), hoy=hoyISO();
