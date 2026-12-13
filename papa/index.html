@@ -481,7 +481,7 @@ function inmueblesHtml(ym){ const a=ym.slice(0,4), M=D.movs.filter(m=>m.fecha.sl
       <div class="suave" style="margin-top:4px">Entra ${eur(entra)} · Me cuesta ${eur(gasto)} · Adelanto (me lo devuelven) ${eur(adel)}</div></div>`; }).join("") + `<p class="suave" style="margin:8px 0 0">Pulsa un inmueble para ver sus movimientos del año.</p>`; }
 
 /* ---------- SUSCRIPCIONES ---------- */
-const activaEn=(s,ym)=>!s.hasta || ym<=s.hasta;
+let activaEn=(s,ym)=>!s.hasta || ym<=s.hasta;
 function porCobrar(ym){ const hoy=hoyISO(), d = mesDe(hoy)===ym ? +hoy.slice(8,10) : (ym<mesDe(hoy)?99:0); return D.suscripciones.filter(s=>activaEn(s,ym)&&s.dia>d); }
 function faltasSusc(ym){ const pc=porCobrar(ym); return [...new Set(pc.map(s=>s.cuenta))].map(c=>({c,need:pc.filter(s=>s.cuenta===c).reduce((a,s)=>a+s.importe,0),sal:saldoCuenta(c)})).filter(x=>x.sal<x.need); }
 function avisoSuscripciones(){ return faltasSusc(mesDe(hoyISO())).map(x=>`<div class="aviso malo">⚠ <b>Suscripciones:</b> en ${esc(nomCuenta(x.c))} hay ${eur(x.sal)} y faltan por cobrar ${eur(x.need)} este mes. Pasa dinero a ${esc(nomCuenta(x.c))}.</div>`).join(""); }
@@ -871,13 +871,9 @@ function mensualB3(){
   </div>
   <div class="b3-pie">Cifras de ${nombreMes(ym)} hasta el ${fmtF(fin)} · traspasos e inversiones no cuentan como salidas</div>
   <div class="tarjeta" id="movs">${listaMovimientos(ym,todo)}</div>
-  <div class="rej dos">
-    <div class="tarjeta"><div class="tcab"><div><h2>Gastos por categoría</h2><div class="sub">${nombreMes(ym)} · de mayor a menor</div></div></div>${donut(porCategoria(delMes(ym),"gasto"),"gasto","SALIDAS")}</div>
-    <div class="tarjeta"><div class="tcab"><div><h2>Presupuestos mensuales</h2><div class="sub">Pulsa en un límite para cambiarlo</div></div></div>${presupuestos(ym,delMes(ym))}</div>
-  </div>
   <div class="rej dos-c">
-    <div class="tarjeta"><div class="tcab"><div><h2>Suscripciones</h2><div class="sub">Lo que se cobra cada mes · pulsa una para cambiarla</div></div></div>${suscripcionesHtml(ym)}</div>
-    <div class="tarjeta"><div class="tcab"><div><h2>Pagos fijos de cada mes</h2><div class="sub">Te los recuerdo; tú me dices cuándo están hechos</div></div></div>${recordatoriosHtml(ym)}</div>
+    ${plegB3("cat","Gastos por categoría",nombreMes(ym)+" · de mayor a menor",()=>donut(porCategoria(delMes(ym),"gasto"),"gasto","SALIDAS"))}
+    ${plegB3("susc","Suscripciones",resSuscB3(ym),()=>suscripcionesHtml(ym))}
   </div>
   ${cajaInmB3(ym)}`;
 }
@@ -955,6 +951,39 @@ inmueblesHtml=function(ym){ let h=_inmB3(ym);
     const k=h.indexOf("togB3('"+q("inm:"+i.nombre)+"')"); if(k<0) return; const j=h.indexOf(marca,k); if(j<0) return;
     const fin=h.indexOf(`<div class="suave" style="margin:8px 0 2px">`,j); if(fin<0) return; h=h.slice(0,fin)+lin+h.slice(fin); });
   return h; };
+/* José 13-12: cajas de debajo de los apuntes CERRADAS con botón «abrir»; fuera Presupuestos y Pagos fijos (los recordatorios van a la agenda de «Hoy») */
+function plegB3(k,tit,sub,fn){ const ab=!!abiertoB3["caja:"+k]; return `<div class="tarjeta"><div class="tcab" style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><h2>${tit}</h2><div class="sub">${sub}</div></div><button class="btn" onclick="togB3('caja:${k}')" style="white-space:nowrap">${ab?"▴ cerrar":"▾ abrir"}</button></div>${ab?fn():""}</div>`; }
+cuandoR=function(r,ym){ return r.dia==="fin" ? "Entre el 25 y el 30 de "+nombreMes(ym) : "El día "+r.dia+" de "+nombreMes(ym); };
+
+/* Suscripciones: mensuales y anuales (o cada varios años). s.cada = meses entre cobros (1 por defecto), s.prox = "AAAA-MM" del próximo cobro */
+const cadaS=s=>+(s.cada||1);
+function proxS(s,ym){ if(cadaS(s)===1) return ym; let x=s.prox||ym; while(x<ym) x=sumaMes(x,cadaS(s)); return x; }
+activaEn=function(s,ym){ if(s.hasta && ym>s.hasta) return false; return cadaS(s)===1 ? true : proxS(s,ym)===ym; };
+function resSuscB3(ym){ const M=D.suscripciones.filter(s=>cadaS(s)===1&&activaEn(s,ym)), tot=M.reduce((a,s)=>a+s.importe,0), A=D.suscripciones.filter(s=>cadaS(s)>1&&(!s.hasta||s.hasta>=ym));
+  const f=faltasSusc(ym); return `Cada mes ${eur(tot)} · ${A.length} anuales`+(f.length?` · <b class="menos">⚠ falta dinero en ${f.map(x=>esc(nomCuenta(x.c))).join(", ")}</b>`:""); }
+suscripcionesHtml=function(ym){ const pc=porCobrar(ym);
+  const M=D.suscripciones.filter(s=>cadaS(s)===1&&activaEn(s,ym)).sort((a,b)=>a.dia-b.dia), tot=M.reduce((a,s)=>a+s.importe,0);
+  const A=D.suscripciones.filter(s=>cadaS(s)>1&&(!s.hasta||s.hasta>=ym)).sort((a,b)=>proxS(a,ym).localeCompare(proxS(b,ym)));
+  const fila=(s,txt)=>`<div class="fila" onclick="editSusc('${s.id}')" style="cursor:pointer"><span>${esc(s.nombre)}<br><span class="suave">${txt}</span></span><b>${eur(s.importe)}</b></div>`;
+  const cada=n=>n===12?"cada año":n%12===0?`cada ${n/12} años`:`cada ${n} meses`;
+  return `<div class="suave" style="margin:2px 0 4px">Cada mes</div>`+(M.length?M.map(s=>fila(s,`Día ${s.dia} · ${esc(nomCuenta(s.cuenta))} · ${pc.includes(s)?"por cobrar":"ya cobrada"}${s.hasta?" · hasta "+nombreMes(s.hasta):""}`)).join(""):`<div class="vacio">Ninguna este mes.</div>`)
+    + `<div class="fila"><span><b>Total del mes</b></span><b>${eur(tot)}</b></div>`
+    + `<div class="suave" style="margin:12px 0 4px">Una vez al año (o cada varios años)</div>`+(A.length?A.map(s=>{ const px=proxS(s,ym); return fila(s,`${cada(cadaS(s))} · próximo: día ${s.dia} de ${nombreMes(px)} · ${esc(nomCuenta(s.cuenta))}${s.nota?" · "+esc(s.nota):""}`); }).join(""):`<div class="vacio">Ninguna.</div>`)
+    + faltasSusc(ym).map(x=>`<div class="aviso malo" style="margin-top:10px">⚠ En ${esc(nomCuenta(x.c))} hay ${eur(x.sal)}; faltan por cobrar ${eur(x.need)}.</div>`).join("")
+    + `<button class="btn claro ancho" style="margin-top:10px" onclick="editSusc()">+ Añadir suscripción</button>`; };
+editSusc=function(id){ const s=id?D.suscripciones.find(x=>x.id===id):{nombre:"",importe:"",dia:1,cuenta:(D.cuentas.find(c=>c.id==="revolut")||D.cuentas[0]).id,hasta:"",cada:1,prox:""};
+  const c=cadaS(s);
+  abrir(`<button class="x" value="x">×</button><h2>${id?"Cambiar suscripción":"Nueva suscripción"}</h2><label>Nombre</label><input id="sn" value="${esc(s.nombre)}" required>
+  <label>¿Cada cuánto se paga?</label><select id="sk" onchange="document.getElementById('sp-c').style.display=this.value==='1'?'none':''"><option value="1" ${c===1?"selected":""}>Cada mes</option><option value="12" ${c===12?"selected":""}>Una vez al año</option><option value="24" ${c===24?"selected":""}>Cada 2 años</option><option value="36" ${c===36?"selected":""}>Cada 3 años</option></select>
+  <label>Importe de cada cobro (€)</label><input id="si" type="number" inputmode="decimal" min="0.01" step="0.01" value="${s.importe}" required>
+  <label>Día del mes en que se cobra</label><input id="sd" type="number" min="1" max="31" value="${s.dia}" required>
+  <div id="sp-c" style="${c===1?"display:none":""}"><label>Mes del próximo cobro</label><input id="sp" type="month" value="${s.prox||""}"></div>
+  <label>Cuenta donde se cobra</label><select id="sc">${cuentasV().map(x=>`<option value="${x.id}" ${x.id===s.cuenta?"selected":""}>${esc(x.nombre)}</option>`).join("")}</select>
+  <label>Nota (opcional)</label><input id="so" value="${esc(s.nota||"")}">
+  <label>Último mes que se paga (vacío si sigue)</label><input id="sh" type="month" value="${s.hasta||""}"><button class="btn ancho" value="ok">Guardar</button>${id?`<button class="btn rojo ancho" value="borrar" formnovalidate>Quitar suscripción</button>`:""}`,
+   v=>{ if(v==="borrar"){ if(confirm("¿Quitar esta suscripción?")) D.suscripciones=D.suscripciones.filter(x=>x.id!==id); }
+        else { const k=+val("sk")||1; Object.assign(s,{nombre:val("sn").trim(),importe:Math.round(+val("si")*100)/100,dia:Math.min(31,Math.max(1,+val("sd")||1)),cuenta:val("sc"),hasta:val("sh"),cada:k,prox:k>1?(val("sp")||mesDe(hoyISO())):"",nota:val("so").trim()}); if(!id){ s.id=uid(); D.suscripciones.push(s); } }
+        guardar(); pintar(); }); };
 /* ===== BLOQUE 4 (José 13-12): VISTA ANUAL al estilo de casa — mismas cuatro cajas que el mes, luego gráficas y la tabla ===== */
 function anualB4(){
   const a=anioSel, ms=[...Array(12)].map((_,i)=>a+"-"+String(i+1).padStart(2,"0")), hoy=hoyISO();
