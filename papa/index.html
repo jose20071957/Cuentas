@@ -1164,6 +1164,39 @@ function sencilloB6b(){
 }
 sencillo=sencilloB6b;
 (function(){ const st=document.createElement("style"); st.textContent=`.vj-dos{display:grid;grid-template-columns:1fr 1fr;gap:8px}.vj-k{text-align:center}.vj-k b{display:block;font-size:21px}.vj-lg{max-height:calc(100vh - 380px);min-height:220px}`; document.head.appendChild(st); })();
+/* José 13-12: PIN para abrir la app en el MÓVIL. Se pone y se quita desde el ORDENADOR (Más → PIN del móvil);
+   llega al móvil al sincronizar. Solo se guarda una «huella» del PIN, nunca el PIN. */
+const MOVIL_PIN=!!window.__forzarMovil||matchMedia("(pointer:coarse)").matches&&!matchMedia("(pointer:fine)").matches;
+async function huellaPin(sal,pin){ const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(sal+"|"+pin)); return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join(""); }
+async function ponerPin(){ const a=prompt("Escribe el PIN nuevo para el móvil (de 4 a 8 números):"); if(a===null) return;
+  if(!/^\d{4,8}$/.test(a)){ alert("El PIN tiene que tener de 4 a 8 números."); return; }
+  const b=prompt("Escríbelo otra vez para comprobarlo:"); if(b===null) return; if(a!==b){ alert("No coinciden. No he cambiado nada."); return; }
+  const sal=Math.random().toString(36).slice(2)+Date.now().toString(36); D.pinMovil={sal,h:await huellaPin(sal,a)}; guardar(); pintar();
+  alert("PIN puesto. Pulsa «Sincronizar» para que llegue al móvil."); }
+function quitarPin(){ if(!confirm("¿Quitar el PIN del móvil?")) return; delete D.pinMovil; guardar(); pintar(); alert("PIN quitado. Pulsa «Sincronizar» para que llegue al móvil."); }
+const masPin0=mas; mas=function(){ masPin0(); if(MOVIL_PIN) return;
+  V.insertAdjacentHTML("beforeend",`<div class="tarjeta" style="margin-top:16px"><h2>🔒 PIN del móvil</h2><p class="suave">Si lo pones, el móvil pide el PIN al abrir la app. Se pone y se quita solo desde aquí, el ordenador. Después pulsa «Sincronizar».</p>
+   <p><b>${D.pinMovil?"Puesto ✅":"Sin PIN"}</b></p>
+   <button class="btn ancho" onclick="ponerPin()">${D.pinMovil?"Cambiar el PIN":"Poner PIN"}</button>
+   ${D.pinMovil?`<button class="btn claro ancho" style="margin-top:10px" onclick="quitarPin()">Quitar el PIN</button>`:""}</div>`); };
+/* el cerrojo en el móvil */
+let pinOculto=0;
+function cerrojoPin(){ if(!MOVIL_PIN||!D.pinMovil||sessionStorage.getItem("pinOK")==="1"){ const c=document.getElementById("cerrojo"); if(c) c.remove(); return; }
+  if(document.getElementById("cerrojo")) return;
+  document.body.insertAdjacentHTML("beforeend",`<div id="cerrojo"><div class="cj"><div class="cj-i">🔒</div><h2>Mis cuentas</h2><p class="suave">Escribe tu PIN</p>
+   <input id="cjPin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="off">
+   <button class="btn ancho" onclick="abrirPin()">Entrar</button><p id="cjMal" class="menos"></p>
+   <p class="suave cj-p">¿Lo has olvidado? Quítalo en el ordenador (Más → PIN del móvil), sincroniza allí y luego pulsa aquí:</p>
+   <button class="btn claro ancho" onclick="typeof sincronizarDrive==='function'&&sincronizarDrive()">Sincronizar</button></div></div>`);
+  const i=document.getElementById("cjPin"); i.addEventListener("keydown",e=>{ if(e.key==="Enter") abrirPin(); }); setTimeout(()=>i.focus(),100); }
+async function abrirPin(){ const i=document.getElementById("cjPin"); if(!i||!D.pinMovil) return;
+  if(await huellaPin(D.pinMovil.sal,i.value)===D.pinMovil.h){ sessionStorage.setItem("pinOK","1"); cerrojoPin(); }
+  else { i.value=""; document.getElementById("cjMal").textContent="PIN equivocado. Prueba otra vez."; } }
+const pintarPin0=pintar; pintar=function(){ pintarPin0.apply(this,arguments); cerrojoPin(); };
+document.addEventListener("visibilitychange",()=>{ if(!MOVIL_PIN) return; if(document.hidden) pinOculto=Date.now(); else if(pinOculto&&Date.now()-pinOculto>2*60*1000){ sessionStorage.removeItem("pinOK"); cerrojoPin(); } });
+(function(){ const st=document.createElement("style"); st.textContent=`#cerrojo{position:fixed;inset:0;z-index:99999;background:var(--fondo,#f4f5f9);display:flex;align-items:center;justify-content:center;padding:24px}
+#cerrojo .cj{max-width:340px;width:100%;text-align:center}.cj-i{font-size:46px}#cjPin{width:100%;font-size:30px;text-align:center;letter-spacing:.4em;padding:12px;margin:12px 0;border-radius:12px;border:1px solid #ccd}.cj-p{margin-top:26px;font-size:13px}`; document.head.appendChild(st); })();
+setTimeout(cerrojoPin,0);
 cargar(); migrarB1(); editar=editarB1; pintar();
 let eraEstrecho=estrecho(); addEventListener("resize",()=>{ if(estrecho()!==eraEstrecho){ eraEstrecho=estrecho(); if(!dlg.open) pintar(); } });
 if ("serviceWorker" in navigator && location.protocol==="https:") navigator.serviceWorker.register("sw.js");
