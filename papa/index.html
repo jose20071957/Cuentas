@@ -984,6 +984,16 @@ editSusc=function(id){ const s=id?D.suscripciones.find(x=>x.id===id):{nombre:"",
    v=>{ if(v==="borrar"){ if(confirm("¿Quitar esta suscripción?")) D.suscripciones=D.suscripciones.filter(x=>x.id!==id); }
         else { const k=+val("sk")||1; Object.assign(s,{nombre:val("sn").trim(),importe:Math.round(+val("si")*100)/100,dia:Math.min(31,Math.max(1,+val("sd")||1)),cuenta:val("sc"),hasta:val("sh"),cada:k,prox:k>1?(val("sp")||mesDe(hoyISO())):"",nota:val("so").trim()}); if(!id){ s.id=uid(); D.suscripciones.push(s); } }
         guardar(); pintar(); }); };
+/* José 13-12: filtros en 3 filas finas; la lupa más corta y «Más recientes» a su lado, para dejar más sitio a los apuntes */
+document.head.insertAdjacentHTML("beforeend",`<style>
+.filtros{gap:6px!important;margin-bottom:8px!important}
+.filtros input,.filtros select{padding:5px 10px!important;min-height:0!important;height:34px!important;font-size:15px!important;border-radius:8px!important}
+@media (min-width:700px){
+ .filtros{grid-template-columns:repeat(3,minmax(0,1fr))!important;grid-auto-flow:row dense}
+ .filtros .busca{grid-column:1 / 3!important;grid-row:1}
+ .filtros > select:last-child{grid-column:3;grid-row:1}
+}
+</style>`);
 /* ===== BLOQUE 4 (José 13-12): VISTA ANUAL al estilo de casa — mismas cuatro cajas que el mes, luego gráficas y la tabla ===== */
 function anualB4(){
   const a=anioSel, ms=[...Array(12)].map((_,i)=>a+"-"+String(i+1).padStart(2,"0")), hoy=hoyISO();
