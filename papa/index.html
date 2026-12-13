@@ -920,6 +920,25 @@ document.head.insertAdjacentHTML("beforeend",`<style>
 .b3-et{font-size:15px!important}
 .b3-f{font-size:17px!important;padding:5px 0!important}
 </style>`);
+/* José 13-12: cada inmueble se abre: alquileres cobrados y recibos que adelanto (luz, agua, vado, basura) con su estado */
+function reciboB3(m){ const c=(m.concepto||m.categoria||""), M=["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"][+m.fecha.slice(5,7)-1];
+  const t=/iberdrola|endesa|luz|electric/i.test(c)?"Luz":/agua|canal/i.test(c)?"Agua":/vado/i.test(c)?"Vado":/basura/i.test(c)?"Basura":/gas\b|naturgy/i.test(c)?"Gas":c.replace(/\b(Alex|Cynthia)\b/g,"").trim()||m.categoria;
+  return t+" "+M; }
+function inmueblesHtml(ym){ const a=ym.slice(0,4), M=D.movs.filter(m=>m.fecha.slice(0,4)===a), fm=f=>f.slice(8,10)+"/"+f.slice(5,7), mes=["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+  return D.inmuebles.map(i=>{ const X=M.filter(m=>m.inmueble===i.nombre).sort((p,q)=>p.fecha<q.fecha?-1:1);
+    const alq=X.filter(m=>m.tipo==="ingreso"&&m.categoria!=="Devolución"), entra=alq.reduce((s,m)=>s+m.importe,0);
+    const mios=X.filter(m=>m.tipo==="gasto"&&!m.devuelve), gasto=mios.reduce((s,m)=>s+m.importe,0);
+    const ad=X.filter(m=>m.tipo==="gasto"&&m.devuelve), dev=X.filter(m=>m.tipo==="ingreso"&&m.categoria==="Devolución");
+    let bolsa=0,k=0; const fil=ad.map(x=>{ let falta=x.importe,cuando=""; while(falta>0.004){ if(bolsa<=0.004){ if(k>=dev.length) break; bolsa=dev[k].importe; cuando=fm(dev[k].fecha); k++; } const qq=Math.min(bolsa,falta); bolsa-=qq; falta-=qq; } return {x,falta:Math.round(falta*100)/100,cuando}; });
+    const kk="inm:"+i.nombre, ab=!!abiertoB3[kk];
+    const nomAlq=m=>{ const c=(m.concepto||"").replace(/^mensualidad\s*/i,"").trim(); const mm=mes.find(z=>c.toLowerCase().includes(z))||mes[+m.fecha.slice(5,7)-1]; return "Alquiler "+mm; };
+    const det=ab?`<div class="b3-det">
+      <div class="suave" style="margin:4px 0 2px">Alquiler cobrado</div>${alq.length?alq.map(m=>`<div class="b3-f"><span>${esc(nomAlq(m))}</span><b class="mas">${eur(m.importe)}</b></div>`).join(""):`<div class="b3-f"><span class="suave">Nada este año</span><b></b></div>`}
+      ${mios.length?`<div class="suave" style="margin:8px 0 2px">Gastos míos</div>`+mios.map(m=>`<div class="b3-f"><span>${esc(m.concepto||m.categoria)}</span><b class="menos">${eur(m.importe)}</b></div>`).join(""):""}
+      <div class="suave" style="margin:8px 0 2px">Recibos que adelanto</div>${fil.length?fil.map(f=>`<div class="b3-f"><span>${esc(reciboB3(f.x))} · ${eur(f.x.importe)}</span><b class="${f.falta>0?"menos":"mas"}">${f.falta>0?(f.falta<f.x.importe?"faltan "+eur(f.falta):"pendiente"):"devuelto ✅ "+f.cuando}</b></div>`).join(""):`<div class="b3-f"><span class="suave">Ninguno</span><b></b></div>`}
+      <div class="suave" style="margin-top:6px;cursor:pointer;text-decoration:underline" onclick="event.stopPropagation();fInm='${q(i.nombre)}';fPeriodo='anio';refrescarLista();document.getElementById('movs').scrollIntoView({behavior:'smooth'})">Ver sus movimientos</div></div>`:"";
+    return `<div class="prest b3-abre" style="cursor:pointer" onclick="togB3('${q(kk)}')"><div class="l1"><b>${ab?"▾":"▸"} 🏠 ${esc(i.nombre)} <span class="suave">· ${esc(i.nota)}</span></b><b class="${entra-gasto>=0?"mas":"menos"}">${eur(entra-gasto)}</b></div>
+      <div class="suave" style="margin-top:4px">Entra ${eur(entra)} · Me cuesta ${eur(gasto)}</div></div>${det}`; }).join("") + `<p class="suave" style="margin:8px 0 0">Pulsa un inmueble para ver lo que entra y los recibos que adelanto.</p>`; }
 /* ===== BLOQUE 4 (José 13-12): VISTA ANUAL al estilo de casa — mismas cuatro cajas que el mes, luego gráficas y la tabla ===== */
 function anualB4(){
   const a=anioSel, ms=[...Array(12)].map((_,i)=>a+"-"+String(i+1).padStart(2,"0")), hoy=hoyISO();
