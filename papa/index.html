@@ -1054,7 +1054,7 @@ function patrimonioB5(){
     <div class="tarjeta"><div class="tcab"><div><h2>Cómo se reparte todo</h2><div class="sub">Lo que tengo, por partes</div></div></div>${donutLibre(reparto,"PATRIMONIO")}</div>
   </div>
   <div class="rej dos-c">
-    ${plegB3("prest","Préstamos que hice","Pendiente de devolver "+eur(P.prestamos.reduce((s,p)=>s+pendiente(p),0))+" · lo devuelto se suma al apuntar «Devuelve …»",()=>`
+    ${plegB3("prest","Préstamos que hice","Pendiente de devolver "+eur(P.prestamos.reduce((s,p)=>s+pendiente(p),0)),()=>`
       ${P.prestamos.map(p=>{const pe=pendiente(p),dev=p.prestado-pe,pc=p.prestado?dev/p.prestado*100:0;return `<div class="prest"><div class="l1"><b>${esc(p.nombre)}${p.nota?` <span class="suave">· ${esc(p.nota)}</span>`:""}</b><b>${eur(pe)}</b></div><div class="barra"><i style="width:${Math.min(100,pc)}%"></i></div><div class="pres"><div class="l3" style="border:0"><span>Devuelto ${eur(dev)} de ${eur(p.prestado)}</span><span>${Math.round(pc)} %</span></div></div></div>`}).join("")}`)}
     ${plegB3("bienes","Bienes","Mi parte · "+eur(bienes),()=>`
       ${P.bienes.map(b=>`<div class="fila"><span>${esc(b.nombre)}</span><b>${eur(b.valor)}</b></div>`).join("")}<div class="fila b2-tot"><span>Total bienes</span><b>${eur(bienes)}</b></div>`)}
