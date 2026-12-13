@@ -1239,5 +1239,85 @@ cargar(); pintar();
 let eraEstrecho=estrecho(); addEventListener("resize",()=>{ if(estrecho()!==eraEstrecho){ eraEstrecho=estrecho(); if(!dlg.open) pintar(); } });
 if ("serviceWorker" in navigator && location.protocol==="https:") navigator.serviceWorker.register("sw.js");
 </script>
+<script>
+/* ==== SINCRONIZAR CON GOOGLE DRIVE (José 12-12) ====
+   App de CASA (13-12): copia en el Google Drive de José. 1.ª vez en cada aparato: gana entera la copia más reciente. Ajustes (presupuestos, plazos…) solo desde el ordenador; los apuntes, desde los dos.
+   Cada hijo guarda una copia de sus datos en SU propio Google Drive (archivo <CLAVE>.json, solo lo ve esta app).
+   Al pulsar «Sincronizar» se juntan los apuntes del aparato y los de Drive: no se pierde ninguno.
+   Los borrados y cambios se respetan (lo más reciente gana). */
+(function(){ if(location.protocol==="file:"&&!window.__syncPrueba0) return;
+const CLIENTE="1050304649309-b6hdie0c5hthenfatoe00q2jug13tss1.apps.googleusercontent.com";
+const ALCANCE="https://www.googleapis.com/auth/drive.file";
+const ARCH=CLAVE+".json", K_ON=CLAVE+"-drive", K_ULT=CLAVE+"-drive-ult";
+let token=null, caduca=0, fileId=null, ocupado=false, foto=null, subirT=null;
+const ahora=()=>Date.now();
+const MOVIL=!!window.__forzarMovil||matchMedia("(pointer:coarse)").matches&&!matchMedia("(pointer:fine)").matches;
+const cfgH=d=>{ const c=Object.assign({},d); ["movs","_borr","_mod","_modCfg","ultimaCopia"].forEach(k=>delete c[k]); return JSON.stringify(c); };
+let cfgFoto=null;
+const huella=m=>{ const c=Object.assign({},m); delete c._t; return JSON.stringify(c); };
+function fotoDe(d){ const f={}; (d.movs||[]).forEach(m=>{ f[m.id]=huella(m); }); return f; }
+/* marcar cambios y borrados cada vez que se guarda */
+const guardarOrig=guardar;
+window.guardar=guardar=function(){ try{
+  if(foto){ const vivos=new Set(); D._borr=D._borr||{};
+    (D.movs||[]).forEach(m=>{ vivos.add(m.id); if(foto[m.id]!==huella(m)) m._t=ahora(); });
+    Object.keys(foto).forEach(id=>{ if(!vivos.has(id)) D._borr[id]=ahora(); }); }
+  if(!MOVIL&&cfgFoto!==null&&cfgH(D)!==cfgFoto) D._modCfg=ahora();
+  D._mod=ahora(); }catch(e){}
+  guardarOrig(); foto=fotoDe(D); cfgFoto=cfgH(D);
+  if(token&&ahora()<caduca){ clearTimeout(subirT); subirT=setTimeout(()=>sincronizar(true),2500); } else marcar(); };
+/* juntar dos versiones */
+function juntar(a,b){ if(!b) return a; if(!a) return b;
+  const borr=Object.assign({},b._borr||{},a._borr||{}); Object.keys(b._borr||{}).forEach(k=>{ borr[k]=Math.max(+borr[k]||0,+(b._borr[k])||0); });
+  const nuevo=(+a._modCfg||0)>=(+b._modCfg||0)?a:b, viejo=nuevo===a?b:a;
+  const r=JSON.parse(JSON.stringify(nuevo)), mv={};
+  (viejo.movs||[]).concat(nuevo.movs||[]).forEach(m=>{ const y=mv[m.id]; if(!y||(+m._t||+m.creado||0)>=(+y._t||+y.creado||0)) mv[m.id]=m; });
+  r.movs=Object.values(mv).filter(m=>{ const t=borr[m.id]; return !t||(+m._t||0)>t; });
+  r._borr=borr; r._mod=Math.max(+a._mod||0,+b._mod||0); r._modCfg=Math.max(+a._modCfg||0,+b._modCfg||0); return r; }
+/* 1.ª vez en este aparato: si en Drive ya hay datos, se toman ENTEROS (los del ordenador)
+   y solo se añaden los apuntes que este aparato hizo DESPUÉS del último de Drive. El móvil no puede ser el primero. */
+function primera(loc,rem){ if(!rem){ if(MOVIL) throw new Error("Conecta primero el ordenador"); return loc; }
+  const r=JSON.parse(JSON.stringify(rem)), ids=new Set((r.movs||[]).map(m=>m.id)); let mx=0; (r.movs||[]).forEach(m=>{ mx=Math.max(mx,+m.creado||0); });
+  (loc.movs||[]).forEach(m=>{ if(!ids.has(m.id)&&(+m.creado||0)>mx) r.movs.push(m); }); return r; }/* Google */
+function cargarGIS(){ return new Promise((ok,mal)=>{ if(window.google&&google.accounts&&google.accounts.oauth2) return ok();
+  const s=document.createElement("script"); s.src="https://accounts.google.com/gsi/client"; s.onload=()=>ok(); s.onerror=()=>mal(new Error("Sin internet")); document.head.appendChild(s); }); }
+function pedirToken(){ return cargarGIS().then(()=>new Promise((ok,mal)=>{
+  const tc=google.accounts.oauth2.initTokenClient({client_id:CLIENTE,scope:ALCANCE,callback:r=>{ if(r&&r.access_token){ token=r.access_token; caduca=ahora()+((+r.expires_in||3600)-120)*1000; ok(); } else mal(new Error(r&&r.error||"No se pudo entrar")); },error_callback:e=>mal(new Error(e&&e.type==="popup_closed"?"Ventana cerrada":"No se pudo entrar"))});
+  tc.requestAccessToken({prompt:localStorage.getItem(K_ON)?"":"consent"}); })); }
+async function api(url,op){ op=op||{}; op.headers=Object.assign({Authorization:"Bearer "+token},op.headers||{}); const r=await fetch(url,op); if(!r.ok) throw new Error("Drive "+r.status); return r; }
+async function buscar(){ if(fileId) return fileId; const q=encodeURIComponent(`name='${ARCH}' and trashed=false`);
+  const j=await (await api(`https://www.googleapis.com/drive/v3/files?q=${q}&spaces=drive&fields=files(id,modifiedTime)&orderBy=modifiedTime desc`)).json();
+  fileId=(j.files&&j.files[0]&&j.files[0].id)||null; return fileId; }
+async function bajar(){ const id=await buscar(); if(!id) return null; return await (await api(`https://www.googleapis.com/drive/v3/files/${id}?alt=media`)).json(); }
+async function subir(datos){ const cuerpo=JSON.stringify(datos), id=await buscar();
+  if(id){ await api(`https://www.googleapis.com/upload/drive/v3/files/${id}?uploadType=media`,{method:"PATCH",headers:{"Content-Type":"application/json"},body:cuerpo}); return; }
+  const lim="xx"+ahora(), meta={name:ARCH,mimeType:"application/json"};
+  const r=await api("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id",{method:"POST",headers:{"Content-Type":"multipart/related; boundary="+lim},body:`--${lim}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${lim}\r\nContent-Type: application/json\r\n\r\n${cuerpo}\r\n--${lim}--`});
+  fileId=(await r.json()).id; }
+async function sincronizar(callado){ if(ocupado) return; ocupado=true; marcar("…sincronizando");
+  try{ if(!token||ahora()>=caduca) await pedirToken(); localStorage.setItem(K_ON,"1");
+    const remoto=await bajar(), j=localStorage.getItem(K_ULT)?juntar(D,remoto):primera(D,remoto), cambia=JSON.stringify(j)!==JSON.stringify(D);
+    if(cambia){ D=j; guardarOrig(); foto=fotoDe(D); }
+    await subir(D); localStorage.setItem(K_ULT,String(ahora())); marcar(); if(cambia&&typeof pintar==="function") pintar();
+    if(!callado) aviso("☁️ Sincronizado con tu Google Drive");
+  }catch(e){ marcar("⚠️ "+e.message); if(!callado) aviso("⚠️ No se pudo sincronizar: "+e.message); }
+  finally{ ocupado=false; } }
+/* la barrita bajo la cabecera */
+function hora(t){ const d=new Date(+t); return d.toLocaleDateString("es-ES",{day:"2-digit",month:"2-digit"})+" "+d.toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"}); }
+function marcar(txt){ let b=document.getElementById("sync-barra"); if(!b){ b=document.createElement("div"); b.id="sync-barra";
+    const h=document.querySelector("header"); if(h) h.after(b); else document.body.prepend(b); }
+  const on=localStorage.getItem(K_ON), ult=localStorage.getItem(K_ULT), pend=D&&(+D._mod||0)>(+ult||0);
+  const est=txt||(!on?"Sin conectar: tus datos solo están en este aparato":(pend?"Hay cambios sin subir":"Sincronizado "+hora(ult)));
+  b.innerHTML=`<span>☁️ ${est}</span><button type="button" onclick="sincronizarDrive()">${on?"Sincronizar":"Conectar con Google"}</button>`; }
+function aviso(t){ const a=document.createElement("div"); a.className="sync-aviso"; a.textContent=t; document.body.appendChild(a); setTimeout(()=>a.remove(),3500); }
+window.sincronizarDrive=()=>sincronizar(false);
+const st=document.createElement("style"); st.textContent=`#sync-barra{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 14px;margin:0 0 10px;border-radius:12px;background:rgba(127,127,127,.12);font-size:.92rem;flex-wrap:wrap}
+#sync-barra button{border:0;border-radius:10px;padding:8px 14px;font:inherit;font-weight:700;cursor:pointer;background:var(--acento,#16a34a);color:#fff}
+.sync-aviso{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#111;color:#fff;padding:12px 18px;border-radius:12px;z-index:9999;font-size:1rem;box-shadow:0 6px 20px rgba(0,0,0,.3)}`; document.head.appendChild(st);
+foto=fotoDe(D); cfgFoto=cfgH(D); marcar();
+/* para las pruebas */ window.__syncPrueba={juntar};
+})();
+
+</script>
 </body>
 </html>
