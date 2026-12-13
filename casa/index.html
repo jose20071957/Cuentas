@@ -543,7 +543,7 @@ function cajaMesS(ym){ const {P,F,R,O}=presuMesS(ym), fr=fraccionMesS(ym), toc=O
   return `<div class="tarjeta"><h2 class="sp-h1">Este mes · ${nombreMes(ym).split(" ")[0]}</h2><div class="sub">${pas}</div><div class="sp-grande ${clsS(sal)}">${sgn(sal)}</div><div class="sub" style="margin:-4px 0 10px">${fr<=0?"":`Vamos ${eur(Math.abs(sal))}${pctS(sal,toc)} ${sal<0?"por encima":"por debajo"} de lo previsto para ${fr>=1?"este mes":"estos "+Math.round(fr*diasMes(ym))+" días"}.`}</div>
    <table class="sp-res"><tr><td>Presupuesto del mes (todo incluido)</td><td>${eur(P)}</td></tr><tr class="suave"><td>Apartado para los pagos anuales</td><td>−${eur(F)}</td></tr><tr class="suave"><td>Apartado para los recibos fijos</td><td>−${eur(R)}</td></tr>
    <tr class="sp-tot"><td>Para el gasto de cada día</td><td>${eur(O)}</td></tr><tr><td>Tocaba gastar hasta hoy (${Math.round(fr*diasMes(ym))} de ${diasMes(ym)} días)</td><td>${eur(toc)}${pcS(toc,O)}</td></tr><tr><td>Llevamos gastado (sin anuales ni recibos)</td><td>${eur(gas)}${pcS(gas,O)}</td></tr>
-   <tr class="sp-tot"><td>${sal<0?"Nos hemos pasado":"Nos sobra"}</td><td class="${clsS(sal)}">${eur(Math.abs(sal))}${pctS(sal,toc)}</td></tr></table></div>`; }
+   <tr class="sp-tot"><td>${sal<0?"Nos hemos pasado":"Nos sobra"}</td><td class="${clsS(sal)}">${eur(Math.abs(sal))}<span class="pct-abajo">${pctS(sal,toc)}</span></td></tr></table></div>`; }
 
 function cajaAnioS(a){ const {F,R,O}=presuMesS(a+"-01"), Oa=O*12, Fa=F*12, Ra=R*12, Pa=Oa+Fa+Ra, da=diasAnioS(a), co=corteAnioS(a), toc=Oa*co/da, h=hoyISO();
   const gas=gastosS(repartidos()).filter(m=>m.fecha.slice(0,4)===String(a)&&m.fecha<=h&&!esFijoS(m.categoria)).reduce((s,m)=>s+m.importe,0), osc=toc-gas;
@@ -751,7 +751,7 @@ function gasPartes(lista){ const G=lista.filter(m=>m.tipo==="gasto"), s=f=>G.fil
   return "Gastos anuales: <b>"+eur(s(m=>esAnualS(m.categoria)))+"</b><br>Gastos mensuales: <b>"+eur(s(m=>!esAnualS(m.categoria)))+"</b>"; }
 
 /* José 12-12: cajas de Aportado y Gastos como suma: dos líneas y TOTAL, sin más */
-function computoS(filas,tp,tg){ const d=tp-tg; return `<table class="sp-suma sp-comp"><tr class="suave"><td></td><td>Presup.</td><td>Gastado</td></tr>${filas.map(([n,p,g])=>`<tr><td>${n}</td><td>${eur(p)}</td><td>${eur(g)}</td></tr>`).join("")}<tr class="sp-sumat"><td>TOTAL</td><td>${eur(tp)}</td><td>${eur(tg)}</td></tr></table><div class="pie" style="margin-top:6px">${d<0?"Nos hemos pasado":"Nos sobra"} <b class="${clsS(d)}">${eur(Math.abs(d))}</b>${pctS(d,tp)}</div>`; }
+function computoS(filas,tp,tg){ const d=tp-tg; return `<table class="sp-suma sp-comp"><tr class="suave"><td></td><td>Presup.</td><td>Gastado</td></tr>${filas.map(([n,p,g])=>`<tr><td>${n}</td><td>${eur(p)}</td><td>${eur(g)}</td></tr>`).join("")}<tr class="sp-sumat"><td>TOTAL</td><td>${eur(tp)}</td><td>${eur(tg)}</td></tr></table><div class="pie" style="margin-top:6px">${d<0?"Nos hemos pasado":"Nos sobra"} <b class="${clsS(d)}">${eur(Math.abs(d))}</b><span class="pct-abajo izq">${pctS(d,tp)}</span></div>`; }
 function sumaKpi(filas,total){ return `<table class="sp-suma">${filas.map(([n,v])=>`<tr><td>${n}</td><td>${eur(v)}</td></tr>`).join("")}<tr class="sp-sumat"><td>TOTAL</td><td>${eur(total)}</td></tr></table>`; }
 function apKpi(lista){ const I=lista.filter(m=>m.tipo==="ingreso"), P=(D.aportes||[]).map(a=>a.persona), tot=I.reduce((s,m)=>s+m.importe,0), f=P.map(p=>[esc(p),I.filter(m=>m.persona===p).reduce((s,m)=>s+m.importe,0)]), r=tot-f.reduce((s,x)=>s+x[1],0); if(Math.abs(r)>0.005) f.push(["Otros",r]); return sumaKpi(f,tot); }
 function gaKpi(lista){ const G=lista.filter(m=>m.tipo==="gasto"), s=fn=>G.filter(fn).reduce((t,m)=>t+m.importe,0); return sumaKpi([["Anuales",s(m=>esAnualS(m.categoria))],["Mensuales",s(m=>!esAnualS(m.categoria))]],s(()=>true)); }
@@ -972,7 +972,7 @@ function sencilloViajeS(){
     <div class="vj-f"><span>Tocaba hasta hoy</span><b>${eur(toc)}</b></div>
     <div class="vj-f"><span>Gastado</span><b>${eur(gas)}</b></div>
     <div class="vj-barra"><i class="${dif<0?"r":"v"}" style="width:${Math.min(100,gas/tope*100).toFixed(1)}%"></i><em style="left:${Math.min(100,toc/tope*100).toFixed(1)}%"></em></div>
-    <div class="vj-f"><span class="${dif<0?"menos":"mas"}">${Math.abs(dif)<0.005?"Justo lo previsto":dif<0?"Nos hemos pasado":"Nos sobra"}</span><b class="${dif<0?"menos":"mas"}">${eur(Math.abs(dif))} · ${dif<0?"+":"−"}${pc} %</b></div>
+    <div class="vj-f"><span class="${dif<0?"menos":"mas"}">${Math.abs(dif)<0.005?"Justo lo previsto":dif<0?"Nos hemos pasado":"Nos sobra"}</span><b class="${dif<0?"menos":"mas"}">${eur(Math.abs(dif))}<span class="pct-abajo">${dif<0?"+":"−"}${pc} %</span></b></div>
     <div class="vj-pie">Presupuesto del mes: ${eur(t.O)} (sin recibos ni anuales)</div></div>
   
   <div class="tarjeta vj-c"><div class="vj-t">Últimos apuntes</div><div class="vj-l">${ult.map(x=>`<div onclick="editar('${x.id}')"><span>${esc(x.categoria)}${x.concepto&&x.concepto!==x.categoria?" · "+esc(x.concepto):""}<small>${fmtF(x.fecha)} · ${esc(((D.cuentas.find(c=>c.id===x.cuenta)||{}).nombre||"").replace(/^\S+\s/,""))}</small></span><b class="${x.tipo==="ingreso"?"mas":""}">${x.tipo==="ingreso"?"+":"−"}${eur(x.importe)}</b></div>`).join("")||`<div class="vacio">Aún no hay nada apuntado.</div>`}</div></div>
@@ -985,6 +985,8 @@ sencillo=sencilloViajeS;
 .vj-barra{height:10px;background:var(--linea,#e4e9e7);border-radius:6px;position:relative;margin:8px 0 4px}.vj-barra i{position:absolute;left:0;top:0;bottom:0;border-radius:6px}.vj-barra i.r{background:#c8263f}.vj-barra i.v{background:#16804a}.vj-barra em{position:absolute;top:-3px;bottom:-3px;width:2px;background:currentColor}
 .vj-pie{text-align:center;font-size:12px;opacity:.65;margin-top:4px}.vj-ap{display:block;width:100%;padding:14px;font-size:20px;margin:0 0 8px}
 .vj-l{max-height:215px;overflow-y:auto}.vj-l>div{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--linea,#eef1ef);cursor:pointer}.vj-l small{display:block;font-size:12px;opacity:.65}.vj .btnver{margin:4px 0 10px}`; document.head.appendChild(st); })();
+(function(){ const st=document.createElement('style'); st.textContent='.pct-abajo{display:block;font-size:.85em;margin-top:2px;text-align:right}.pct-abajo.izq{text-align:left;font-size:1em}.pct-abajo .sp-pct{margin:0}'; document.head.appendChild(st); })();
+
 /* ---------- APORTACIONES ---------- */
 function aportesHtml(ym){ const L=(D.aportes||[]);
   return L.map(a=>{ const pu=D.movs.filter(m=>m.persona===a.persona&&(m.tipo==="ingreso"||m.categoria==="A cuenta de "+a.persona)&&mesDe(m.fecha)===ym).reduce((s,m)=>s+(m.tipo==="ingreso"?m.importe:-m.importe),0), falta=Math.round((a.mensual-pu)*100)/100, pc=a.mensual?Math.min(100,pu/a.mensual*100):0;
