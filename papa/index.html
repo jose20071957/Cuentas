@@ -999,6 +999,9 @@ document.head.insertAdjacentHTML("beforeend",`<style>@media (min-width:900px){ #
 /* José 13-12: aire entre las cajas de debajo de los apuntes */
 document.head.insertAdjacentHTML("beforeend",`<style>#movs{margin-bottom:44px!important} #movs ~ .rej{gap:28px!important;margin-bottom:28px!important} #movs ~ .tarjeta{margin-top:0!important;margin-bottom:28px!important}</style>`);
 
+/* José 13-12: fuera la línea Entradas/Salidas de la lista (ya está en las cajas de arriba) */
+document.head.insertAdjacentHTML("beforeend",`<style>#movs .totales{display:none!important}</style>`);
+
 /* ===== BLOQUE 4 (José 13-12): VISTA ANUAL al estilo de casa — mismas cuatro cajas que el mes, luego gráficas y la tabla ===== */
 function anualB4(){
   const a=anioSel, ms=[...Array(12)].map((_,i)=>a+"-"+String(i+1).padStart(2,"0")), hoy=hoyISO();
