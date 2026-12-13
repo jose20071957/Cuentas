@@ -1023,9 +1023,9 @@ function anualB4(){
     <div class="tarjeta"><div class="tcab"><div><h2>Mes a mes · ${a}</h2><div class="sub">Verde entra, rojo sale · pulsa un mes para verlo</div></div></div>${leyG()}<div class="graf">${barras(ms.map(mesCorto),[{v:I,c:"var(--verde)"},{v:G,c:"var(--rojo)"}],{maxG:44,clic:i=>`modo='mes';mesSel='${ms[i]}';pintar()`,titulo:i=>`${nombreMes(ms[i])}: entra ${eur(I[i])}, sale ${eur(G[i])}`})}</div></div>
     <div class="tarjeta"><div class="tcab"><div><h2>Gastos del año por categoría</h2><div class="sub">${a} hasta el ${fmtF(fin)} · de mayor a menor</div></div></div>${donut(porCategoria(delAnio(a),"gasto"),"gasto","SALIDAS")}</div>
   </div>
-  <div class="tarjeta"><div class="tcab"><div><h2>Detalle mensual de ${a}</h2><div class="sub">Pulsa una fila para abrir ese mes</div></div></div><div class="envoltura"><table class="tabla"><tr><th>Mes</th><th>Entradas</th><th>Salidas</th><th>Saldo</th><th>%</th></tr>
+  ${plegB3("detmes","Detalle mensual de "+a,"Cada mes del año · al abrir, pulsa una fila para ver ese mes",()=>`<div class="envoltura"><table class="tabla"><tr><th>Mes</th><th>Entradas</th><th>Salidas</th><th>Saldo</th><th>%</th></tr>
    ${ms.map((x,i)=>{const b=I[i]-G[i], hay=I[i]||G[i]; return `<tr class="clic" onclick="modo='mes';mesSel='${x}';pintar()"><td>${new Date(a,i,1).toLocaleDateString("es-ES",{month:"long"})}</td><td class="mas">${I[i]?eur(I[i]):"—"}</td><td class="menos">${G[i]?eur(G[i]):"—"}</td><td class="${b>=0?"mas":"menos"}">${hay?eur(b):"—"}</td><td>${I[i]>0?Math.round(b/I[i]*100)+" %":"—"}</td></tr>`}).join("")}
-   <tr><td><b>Total</b></td><td class="mas"><b>${eur(ent)}</b></td><td class="menos"><b>${eur(sal)}</b></td><td class="${sdo>=0?"mas":"menos"}"><b>${eur(sdo)}</b></td><td><b>${ent>0?Math.round(sdo/ent*100)+" %":"—"}</b></td></tr></table></div></div>`;
+   <tr><td><b>Total</b></td><td class="mas"><b>${eur(ent)}</b></td><td class="menos"><b>${eur(sal)}</b></td><td class="${sdo>=0?"mas":"menos"}"><b>${eur(sdo)}</b></td><td><b>${ent>0?Math.round(sdo/ent*100)+" %":"—"}</b></td></tr></table></div>`)}`;
 }
 
 /* ===== BLOQUE 5 (José 13-12): PATRIMONIO al estilo de casa; las compras de inversión apuntadas (con títulos) entran solas en la cartera ===== */
