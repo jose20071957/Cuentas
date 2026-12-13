@@ -1142,6 +1142,28 @@ async function preciosB6(api,forzar){
   if(!n&&!raros.length) return;
   D.patri.preciosDia=hoy; D.patri.preciosRaros=raros; guardar(); if(typeof pintar==="function") pintar(); }
 
+/* José 13-12: el móvil solo con 4 cosas: Entradas del mes, Salidas del mes, Agenda y Movimientos */
+function sencilloB6b(){
+  const hoy=hoyISO(), ym=mesDe(hoy);
+  const M=D.movs.filter(m=>mesDe(m.fecha)===ym&&cuenta_(m)&&!m.tras);
+  const ent=M.filter(m=>m.tipo==="ingreso").reduce((s,m)=>s+m.importe,0), sal=M.filter(m=>m.tipo==="gasto").reduce((s,m)=>s+m.importe,0);
+  const notas=notasHoyB2(), pend=pendientes();
+  const lim30=new Date(Date.now()+30*864e5).toISOString().slice(0,10); const prox=(D.agenda||[]).filter(a=>!a.hecha&&a.fecha>hoy&&a.fecha<=lim30).sort((a,b)=>a.fecha.localeCompare(b.fecha)).slice(0,3);
+  const ult=D.movs.filter(m=>!(m.tras&&m.tipo==="ingreso")).slice().sort((a,b)=>b.fecha.localeCompare(a.fecha)||(b.creado||0)-(a.creado||0)).slice(0,40);
+  const agenda=notas.map(n=>`<div class="vj-f ${n.fecha<hoy?"menos":""}"><span>📝 ${esc(n.texto)}</span><button class="btn b2-mini" onclick="hechaB2('${n.id}')">Hecho</button></div>`).join("")
+    +pend.map(({r,ym:x})=>`<div class="vj-f"><span>🔔 ${esc(r.texto)} · <b>${eur(r.importe)}</b></span><button class="btn b2-mini" onclick="hecho('${r.id}','${x}')">Hecho</button></div>`).join("")
+    +prox.map(a=>`<div class="vj-f suave"><span>📅 ${fmtF(a.fecha)} · ${esc(a.texto)}</span></div>`).join("");
+  V.innerHTML=`<div class="vj">
+  <div class="vj-dos">
+    <div class="tarjeta vj-c vj-k"><div class="vj-t">Entradas · ${nombreMes(ym).split(" ")[0]}</div><b class="mas">${eur(ent)}</b></div>
+    <div class="tarjeta vj-c vj-k"><div class="vj-t">Salidas · ${nombreMes(ym).split(" ")[0]}</div><b class="menos">${eur(sal)}</b></div>
+  </div>
+  <div class="tarjeta vj-c"><div class="vj-t">📅 Agenda</div>${agenda||`<div class="suave">Nada en los próximos 30 días.</div>`}</div>
+  <div class="tarjeta vj-c"><div class="vj-t">Movimientos</div><div class="vj-l vj-lg">${ult.map(x=>`<div onclick="editar('${x.id}')"><span>${esc(x.concepto||x.categoria)}<small>${fmtF(x.fecha)} · ${esc(x.tras?nomCuenta(x.cuenta)+" → …":nomCuenta(x.cuenta))}</small></span><b class="${x.tras?"":x.tipo==="ingreso"?"mas":"menos"}">${x.tras?"🔁 ":x.tipo==="ingreso"?"+":"−"}${eur(x.importe)}</b></div>`).join("")||`<div class="vacio">Aún no hay nada apuntado.</div>`}</div></div>
+  <button class="btn claro btnver" onclick="verTodo=true;pintar()">📊 Ver todo</button></div>`;
+}
+sencillo=sencilloB6b;
+(function(){ const st=document.createElement("style"); st.textContent=`.vj-dos{display:grid;grid-template-columns:1fr 1fr;gap:8px}.vj-k{text-align:center}.vj-k b{display:block;font-size:21px}.vj-lg{max-height:calc(100vh - 380px);min-height:220px}`; document.head.appendChild(st); })();
 cargar(); migrarB1(); editar=editarB1; pintar();
 let eraEstrecho=estrecho(); addEventListener("resize",()=>{ if(estrecho()!==eraEstrecho){ eraEstrecho=estrecho(); if(!dlg.open) pintar(); } });
 if ("serviceWorker" in navigator && location.protocol==="https:") navigator.serviceWorker.register("sw.js");
