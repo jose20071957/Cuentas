@@ -1054,14 +1054,14 @@ function patrimonioB5(){
     <div class="tarjeta"><div class="tcab"><div><h2>Cómo se reparte todo</h2><div class="sub">Lo que tengo, por partes</div></div></div>${donutLibre(reparto,"PATRIMONIO")}</div>
   </div>
   <div class="rej dos-c">
-    <div class="tarjeta"><div class="tcab"><div><h2>Préstamos que hice</h2><div class="sub">Lo devuelto se suma solo al apuntar «Devuelve …»</div></div></div>
-      ${P.prestamos.map(p=>{const pe=pendiente(p),dev=p.prestado-pe,pc=p.prestado?dev/p.prestado*100:0;return `<div class="prest"><div class="l1"><b>${esc(p.nombre)}${p.nota?` <span class="suave">· ${esc(p.nota)}</span>`:""}</b><b>${eur(pe)}</b></div><div class="barra"><i style="width:${Math.min(100,pc)}%"></i></div><div class="pres"><div class="l3" style="border:0"><span>Devuelto ${eur(dev)} de ${eur(p.prestado)}</span><span>${Math.round(pc)} %</span></div></div></div>`}).join("")}</div>
-    <div class="tarjeta"><div class="tcab"><div><h2>Bienes</h2><div class="sub">Mi parte</div></div></div>
-      ${P.bienes.map(b=>`<div class="fila"><span>${esc(b.nombre)}</span><b>${eur(b.valor)}</b></div>`).join("")}<div class="fila b2-tot"><span>Total bienes</span><b>${eur(bienes)}</b></div></div>
+    ${plegB3("prest","Préstamos que hice","Pendiente de devolver "+eur(P.prestamos.reduce((s,p)=>s+pendiente(p),0))+" · lo devuelto se suma al apuntar «Devuelve …»",()=>`
+      ${P.prestamos.map(p=>{const pe=pendiente(p),dev=p.prestado-pe,pc=p.prestado?dev/p.prestado*100:0;return `<div class="prest"><div class="l1"><b>${esc(p.nombre)}${p.nota?` <span class="suave">· ${esc(p.nota)}</span>`:""}</b><b>${eur(pe)}</b></div><div class="barra"><i style="width:${Math.min(100,pc)}%"></i></div><div class="pres"><div class="l3" style="border:0"><span>Devuelto ${eur(dev)} de ${eur(p.prestado)}</span><span>${Math.round(pc)} %</span></div></div></div>`}).join("")}`)}
+    ${plegB3("bienes","Bienes","Mi parte · "+eur(bienes),()=>`
+      ${P.bienes.map(b=>`<div class="fila"><span>${esc(b.nombre)}</span><b>${eur(b.valor)}</b></div>`).join("")}<div class="fila b2-tot"><span>Total bienes</span><b>${eur(bienes)}</b></div>`)}
   </div>
-  <div class="tarjeta"><div class="tcab"><div><h2>Detalle de la cartera</h2><div class="sub">${CA.length} valores · las compras que apuntes con títulos se suman aquí solas</div></div></div><div class="envoltura"><table class="tabla"><tr><th>Valor</th><th>Títulos</th><th>Me costó</th><th>Precio</th><th>Vale hoy</th><th>Gano / pierdo</th></tr>
+  ${plegB3("cart","Detalle de la cartera",CA.length+" valores · vale hoy "+eur(valor),()=>`<div class="envoltura"><table class="tabla"><tr><th>Valor</th><th>Títulos</th><th>Me costó</th><th>Precio</th><th>Vale hoy</th><th>Gano / pierdo</th></tr>
     ${CA.map(a=>{const v=a.titulos*a.precio,g=v-a.coste;return `<tr><td>${esc(a.activo)}${a.nuevas?` <span class="suave">(+${a.nuevas} compra${a.nuevas>1?"s":""} apuntada${a.nuevas>1?"s":""})</span>`:""}</td><td>${a.titulos.toLocaleString("es-ES",{maximumFractionDigits:4})}</td><td>${eur(a.coste)}</td><td>${eur(a.precio)}</td><td><b>${eur(v)}</b></td><td class="${g>=0?"mas":"menos"}">${g>=0?"+":""}${eur(g)}</td></tr>`}).join("")}
-    <tr><td><b>Total</b></td><td></td><td><b>${eur(coste)}</b></td><td></td><td><b>${eur(valor)}</b></td><td class="${gan>=0?"mas":"menos"}"><b>${gan>=0?"+":""}${eur(gan)}</b></td></tr></table></div></div>`;
+    <tr><td><b>Total</b></td><td></td><td><b>${eur(coste)}</b></td><td></td><td><b>${eur(valor)}</b></td><td class="${gan>=0?"mas":"menos"}"><b>${gan>=0?"+":""}${eur(gan)}</b></td></tr></table></div>`)}`;
 }
 /* el Panel de saldos usa la misma cartera (con las compras apuntadas) */
 patriTotalB2=function(){ const P=D.patri; if(!P) return null; const CA=carteraB5(), valor=CA.reduce((s,a)=>s+a.titulos*a.precio,0), dinero=saldoTotal();
