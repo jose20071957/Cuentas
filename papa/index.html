@@ -879,10 +879,7 @@ function mensualB3(){
     <div class="tarjeta"><div class="tcab"><div><h2>Suscripciones</h2><div class="sub">Lo que se cobra cada mes · pulsa una para cambiarla</div></div></div>${suscripcionesHtml(ym)}</div>
     <div class="tarjeta"><div class="tcab"><div><h2>Pagos fijos de cada mes</h2><div class="sub">Te los recuerdo; tú me dices cuándo están hechos</div></div></div>${recordatoriosHtml(ym)}</div>
   </div>
-  <div class="rej dos-c">
-    <div class="tarjeta"><div class="tcab"><div><h2>Lo que me tienen que devolver</h2><div class="sub">Gastos que adelanto y cuotas · se calcula solo</div></div></div>${deudasHtml()}</div>
-    <div class="tarjeta"><div class="tcab"><div><h2>Mis inmuebles en ${ym.slice(0,4)}</h2><div class="sub">Lo que entra y lo que cuesta cada uno</div></div></div>${inmueblesHtml(ym)}</div>
-  </div>`;
+  ${cajaInmB3(ym)}`;
 }
 (function(){ const st=document.createElement("style"); st.textContent=`.b3-cajas{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}@media(max-width:1100px){.b3-cajas{grid-template-columns:1fr 1fr}}
 .b3-k{margin:0}.b3-cab{display:flex;justify-content:space-between;align-items:center}.b3-et{font-size:14px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;opacity:.65}.b3-ico{font-size:20px}
@@ -939,6 +936,25 @@ function inmueblesHtml(ym){ const a=ym.slice(0,4), M=D.movs.filter(m=>m.fecha.sl
       <div class="suave" style="margin-top:6px;cursor:pointer;text-decoration:underline" onclick="event.stopPropagation();fInm='${q(i.nombre)}';fPeriodo='anio';refrescarLista();document.getElementById('movs').scrollIntoView({behavior:'smooth'})">Ver sus movimientos</div></div>`:"";
     return `<div class="prest b3-abre" style="cursor:pointer" onclick="togB3('${q(kk)}')"><div class="l1"><b>${ab?"▾":"▸"} 🏠 ${esc(i.nombre)} <span class="suave">· ${esc(i.nota)}</span></b><b class="${entra-gasto>=0?"mas":"menos"}">${eur(entra-gasto)}</b></div>
       <div class="suave" style="margin-top:4px">Entra ${eur(entra)} · Me cuesta ${eur(gasto)}</div></div>${det}`; }).join("") + `<p class="suave" style="margin:8px 0 0">Pulsa un inmueble para ver lo que entra y los recibos que adelanto.</p>`; }
+/* José 13-12: inmuebles y lo que me deben, en UNA caja cerrada con botón «abrir» */
+function personaInmB3(i){ return D.personas.find(p=>(i.nota||"").includes(p))||""; }
+function cuotaB3(p){ const ym=mesDe(hoyISO()), cu=D.cuotas.filter(c=>c.persona===p), toca=cu.reduce((s,c)=>s+c.importe*mesesEntre(c.desde,ym),0);
+  const pag=D.movs.filter(m=>m.tipo==="ingreso"&&m.persona===p&&cu.some(c=>c.categoria===m.categoria)).reduce((s,m)=>s+m.importe,0);
+  return {hay:cu.length>0,toca,pag,debe:Math.max(0,Math.round((toca-pag)*100)/100)}; }
+function pendRecB3(i){ const X=D.movs.filter(m=>m.inmueble===i.nombre); const ad=X.filter(m=>m.tipo==="gasto"&&m.devuelve).reduce((s,m)=>s+m.importe,0), dv=X.filter(m=>m.tipo==="ingreso"&&m.categoria==="Devolución").reduce((s,m)=>s+m.importe,0); return Math.max(0,Math.round((ad-dv)*100)/100); }
+function cajaInmB3(ym){ const ab=!!abiertoB3["caja:inm"];
+  const tot=D.inmuebles.reduce((s,i)=>{ const p=personaInmB3(i); return s+(p?cuotaB3(p).debe:0)+pendRecB3(i); },0);
+  const res=D.inmuebles.map(i=>{ const p=personaInmB3(i), d=(p?cuotaB3(p).debe:0)+pendRecB3(i); return `${esc(i.nombre)}${p?" ("+esc(p)+")":""}: ${d>0.004?`<b class="menos">me debe ${eur(d)}</b>`:`<b class="mas">al día ✅</b>`}`; }).join(" · ");
+  return `<div class="tarjeta"><div class="tcab" style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><h2>Mis inmuebles y lo que me deben</h2><div class="sub">${res}</div></div>
+    <button class="btn" onclick="togB3('caja:inm')" style="white-space:nowrap">${ab?"▴ cerrar":"▾ abrir"}</button></div>${ab?inmueblesHtml(ym):""}</div>`; }
+const _inmB3=inmueblesHtml;
+inmueblesHtml=function(ym){ let h=_inmB3(ym);
+  D.inmuebles.forEach(i=>{ const p=personaInmB3(i); if(!p) return; const c=cuotaB3(p); if(!c.hay) return;
+    const lin=`<div class="b3-f"><span>Cuota: tocan ${eur(c.toca)} · pagado ${eur(c.pag)}</span><b class="${c.debe>0?"menos":"mas"}">${c.debe>0?"debe "+eur(c.debe):"al día ✅"}</b></div>`;
+    const marca=`<div class="b3-det">\n      <div class="suave" style="margin:4px 0 2px">Alquiler cobrado</div>`;
+    const k=h.indexOf("togB3('"+q("inm:"+i.nombre)+"')"); if(k<0) return; const j=h.indexOf(marca,k); if(j<0) return;
+    const fin=h.indexOf(`<div class="suave" style="margin:8px 0 2px">`,j); if(fin<0) return; h=h.slice(0,fin)+lin+h.slice(fin); });
+  return h; };
 /* ===== BLOQUE 4 (José 13-12): VISTA ANUAL al estilo de casa — mismas cuatro cajas que el mes, luego gráficas y la tabla ===== */
 function anualB4(){
   const a=anioSel, ms=[...Array(12)].map((_,i)=>a+"-"+String(i+1).padStart(2,"0")), hoy=hoyISO();
