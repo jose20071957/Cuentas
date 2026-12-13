@@ -1205,6 +1205,14 @@ document.addEventListener("visibilitychange",()=>{ if(!MOVIL_PIN) return; if(doc
 (function(){ const st=document.createElement("style"); st.textContent=`#cerrojo{position:fixed;inset:0;z-index:99999;background:var(--fondo,#f4f5f9);display:flex;align-items:center;justify-content:center;padding:24px}
 #cerrojo .cj{max-width:340px;width:100%;text-align:center}.cj-i{font-size:46px}#cjPin{width:100%;font-size:30px;text-align:center;letter-spacing:.4em;padding:12px;margin:12px 0;border-radius:12px;border:1px solid #ccd}.cj-p{margin-top:26px;font-size:13px}`; document.head.appendChild(st); })();
 setTimeout(cerrojoPin,0);
+/* José 13-12: en el Panel de saldos, «Me deben», «Casa» y «Patrimonio» salen CERRADAS (solo el título), para que no lo vean curiosos */
+function plegarPanelB2(){ document.querySelectorAll(".b2-dos > .tarjeta.b2-c").forEach(c=>{ const h=c.querySelector("h2"); if(!h||c.querySelector(".b2-pleg")) return;
+  const k="pan:"+h.textContent.replace(/[^A-Za-zÁÉÍÓÚáéíóúñÑ ]/g,"").trim().split(" ")[0], ab=!!abiertoB3[k];
+  h.insertAdjacentHTML("afterend",`<button class="btn claro b2-pleg" onclick="event.stopPropagation();togB3('${k}')">${ab?"▴ cerrar":"▾ abrir"}</button>`);
+  c.classList.toggle("b2-cerrada",!ab); if(!ab) c.style.cursor="default"; }); }
+const pintarPleg0=pintar; pintar=function(){ pintarPleg0.apply(this,arguments); try{ plegarPanelB2(); }catch(e){} };
+document.head.insertAdjacentHTML("beforeend",`<style>.b2-dos > .tarjeta.b2-c{position:relative}.b2-pleg{position:absolute;top:14px;right:14px;padding:6px 12px!important}.b2-cerrada{pointer-events:auto}.b2-cerrada > :not(h2):not(.b2-pleg){display:none!important}.b2-cerrada{min-height:0!important}</style>`);
+setTimeout(()=>{ try{ plegarPanelB2(); }catch(e){} },0);
 cargar(); migrarB1(); editar=editarB1; pintar();
 let eraEstrecho=estrecho(); addEventListener("resize",()=>{ if(estrecho()!==eraEstrecho){ eraEstrecho=estrecho(); if(!dlg.open) pintar(); } });
 if ("serviceWorker" in navigator && location.protocol==="https:") navigator.serviceWorker.register("sw.js");
