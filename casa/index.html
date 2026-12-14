@@ -1073,6 +1073,7 @@ function sencilloViajeS(){
   <div class="tarjeta vj-c"><div class="vj-t">Saldos</div>
     <div class="vj-sal"><div>🏦 Banco<b>${eur(b)}</b></div><div>👛 Monedero<b>${eur(mo)}</b></div><div>💳 Tarjeta<b>${eur(tj)}</b></div></div>
     <div class="vj-tot">Total <b>${eur(tot)}</b></div></div>
+  <div class="tarjeta vj-c"><div class="vj-t ag-vjt">📅 Agenda ${AG.botones(true)}</div>${AG.hoyNotas().map(n=>AG.linea(n,true)).join("")||`<div class="suave">Nada para hoy.</div>`}</div>
   <div class="tarjeta vj-c"><div class="vj-t">Gasto de cada día · ${nombreMes(ym).split(" ")[0]}</div>
     <div class="vj-f"><span>Tocaba hasta hoy</span><b>${eur(toc)}</b></div>
     <div class="vj-f"><span>Gastado</span><b>${eur(gas)}</b></div>
@@ -1080,7 +1081,6 @@ function sencilloViajeS(){
     <div class="vj-f"><span class="${dif<0?"menos":"mas"}">${Math.abs(dif)<0.005?"Justo lo previsto":dif<0?"Nos hemos pasado":"Nos sobra"}</span><b class="${dif<0?"menos":"mas"}">${eur(Math.abs(dif))}<span class="pct-abajo">${dif<0?"+":"−"}${pc} %</span></b></div>
     <div class="vj-pie">Presupuesto del mes: ${eur(t.O)} (sin recibos ni anuales)</div></div>
   
-  <div class="tarjeta vj-c"><div class="vj-t ag-vjt">📅 Agenda ${AG.botones(true)}</div>${AG.hoyNotas().map(n=>AG.linea(n,true)).join("")||`<div class="suave">Nada para hoy.</div>`}</div>
   <div class="tarjeta vj-c"><div class="vj-t">Últimos apuntes</div><div class="vj-l">${ult.map(x=>`<div onclick="editar('${x.id}')"><span>${esc(x.categoria)}${x.concepto&&x.concepto!==x.categoria?" · "+esc(x.concepto):""}<small>${fmtF(x.fecha)} · ${esc(((D.cuentas.find(c=>c.id===x.cuenta)||{}).nombre||"").replace(/^\S+\s/,""))}</small></span><b class="${x.tipo==="ingreso"?"mas":""}">${x.tipo==="ingreso"?"+":"−"}${eur(x.importe)}</b></div>`).join("")||`<div class="vacio">Aún no hay nada apuntado.</div>`}</div></div>
   <button class="btn claro btnver" onclick="verTodo=true;pintar()">📊 Ver gráficas y todo</button></div>`;
 }
