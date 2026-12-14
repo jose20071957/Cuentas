@@ -809,7 +809,7 @@ function panelB2(){
   const hoy=hoyISO(), ym=mesDe(hoy), C=cuentasV(), tot=saldoTotal();
   const notas=notasHoyB2(), pend=pendientes(), faltas=faltasSusc(ym), prox=(D.agenda||[]).filter(n=>!n.hecha&&n.fecha>hoy).length;
   const lineasHoy=[
-    ...notas.map(n=>`<div class="b2-hoy ${n.fecha<hoy?"tarde":""}"><span>📝 ${esc(n.texto)}${n.fecha<hoy?` <small>(era el ${fmtF(n.fecha)})</small>`:""}</span><span><button class="btn claro b2-mini" onclick="notaB2('${n.id}')">✏️</button><button class="btn b2-mini" onclick="hechaB2('${n.id}')">✓ Hecha</button></span></div>`),
+    ...notas.map(n=>AG.linea(n)),
     ...pend.map(({r,ym:x})=>`<div class="b2-hoy"><span>🔔 ${esc(r.texto)}, <b>${eur(r.importe)}</b> · ${cuandoR(r,x)}</span><span><button class="btn b2-mini" onclick="hecho('${r.id}','${x}')">Ya lo he hecho</button></span></div>`),
     ...faltas.map(f=>`<div class="b2-hoy tarde"><span>⚠️ En ${esc(nomCuenta(f.c))} hay ${eur(f.sal)} y faltan por cobrar ${eur(f.need)} de suscripciones: pasa dinero.</span></div>`)];
   const deudas=personasConDeuda().filter(x=>x.debe>0.005).sort((a,b)=>b.debe-a.debe);
@@ -819,7 +819,7 @@ function panelB2(){
   <div class="tarjeta b2-c"><div class="b2-sal">${C.map(c=>`<div><div class="b2-et">${esc(c.nombre)}</div><div class="b2-va ${saldoCuenta(c.id)<0?"menos":""}">${eur(saldoCuenta(c.id))}</div></div>`).join("")}
     <div class="b2-total"><div class="b2-et">Dinero total</div><div class="b2-va azul">${eur(tot)}</div></div></div>
     <div class="b2-pie">Saldos a ${fmtF(hoy)}</div></div>
-  <div class="tarjeta b2-c"><div class="b2-cab"><h2>📅 Hoy · ${fmtF(hoy)}</h2><span><button class="btn claro b2-mini" onclick="agendaTodaB2()">📝 Agenda${prox?` (${prox} próximas)`:""}</button> <button class="btn b2-mini" onclick="notaB2()">+ Nota</button></span></div>
+  <div class="tarjeta b2-c"><div class="b2-cab"><h2>📅 Hoy · ${fmtF(hoy)}</h2>${AG.botones()}</div>
     ${lineasHoy.length?lineasHoy.join(""):`<div class="suave" style="padding:6px 0">Nada pendiente para hoy.</div>`}</div>
   <div class="b2-dos">
    <div class="tarjeta b2-c"><h2>🤝 Me deben</h2>${(()=>{ const L=[...((D.patri&&D.patri.prestamos)||[]).map(x=>({p:x.nombre,debe:pendiente(x),n:x.nota})).filter(x=>x.debe>0.005), ...deudas.map(x=>({p:x.p,debe:x.debe,n:"recibos y cuotas"}))]; return L.length?L.map(x=>`<div class="fila"><span>${esc(x.p)}${x.n?` <small class="suave">· ${esc(x.n)}</small>`:""}</span><b>${eur(x.debe)}</b></div>`).join("")+`<div class="fila b2-tot"><span>Total</span><b>${eur(L.reduce((s,x)=>s+x.debe,0))}</b></div>`:`<div class="suave">Nadie me debe nada.</div>`; })()}
@@ -1079,6 +1079,103 @@ patriTotalB2=function(){ const P=D.patri; if(!P) return null; const CA=carteraB5
 ponPrecios=function(){ const P=D.patri, CA=carteraB5();
   abrir(`<button class="x" value="x">×</button><h2>Precios de hoy</h2><p class="suave">Escribe el precio de cada valor (lo ves en Trade Republic).</p><label>Fecha de los precios</label><input id="pf" type="date" value="${hoyISO()}" required>${CA.map((a,i)=>`<label>${esc(a.activo)}</label><input id="pp${i}" type="number" inputmode="decimal" step="0.0001" value="${a.precio}">`).join("")}<button class="btn ancho" value="ok">Guardar</button>`,
    ()=>{ CA.forEach((a,i)=>{ const v=+val("pp"+i); if(!(v>0)) return; const o=P.cartera.find(x=>x.activo===a.activo); if(o) o.precio=v; else { P.preciosExtra=P.preciosExtra||{}; P.preciosExtra[a.activo]=v; } }); P.fechaPrecios=val("pf"); guardar(); pintar(); }); };
+/* ===== AGENDA (José 13-12): hoy a la vista, botón «Próximos 7 días» (rojo si hay algo, verde si no)
+   a pantalla completa, horas, aviso con pitido y cartel, y botón para pasar la cita al Calendario de Google.
+   Sirve para las dos apps (la mía y la de casa). Cada app puede definir AG_extra(d1,d2) con sus pagos. ===== */
+const AG={};
+AG.lista=()=>{ D.agenda=D.agenda||[]; return D.agenda; };
+AG.dia=(f,n)=>{ const d=new Date(f+"T12:00:00"); d.setDate(d.getDate()+n); return d.toISOString().slice(0,10); };
+AG.nomDia=f=>{ const s=new Date(f+"T12:00:00").toLocaleDateString("es-ES",{weekday:"long",day:"numeric",month:"long"}); return s.charAt(0).toUpperCase()+s.slice(1); };
+AG.orden=(a,b)=>a.fecha.localeCompare(b.fecha)||((a.hora?0:1)-(b.hora?0:1))||(a.hora||"").localeCompare(b.hora||"");
+AG.hoyNotas=()=>{ const h=hoyISO(); return AG.lista().filter(n=>!n.hecha&&n.fecha<=h).sort(AG.orden); };
+/* pagos fijos (recordatorios) que tocan cada día, y lo que añada cada app */
+AG.pagos=(d1,d2)=>{ const out=[]; for(let f=d1; f<=d2; f=AG.dia(f,1)){ const ym=f.slice(0,7), dd=+f.slice(8,10);
+    (D.recordatorios||[]).forEach(r=>{ if((r.desde||"")>ym||(r.hechos&&r.hechos[ym])) return;
+      if(r.dia==="fin"?dd===25:+r.dia===dd) out.push({fecha:f,texto:r.texto+(r.dia==="fin"?" (a final de mes)":""),importe:r.importe,pago:1}); }); }
+  if(typeof AG_extra==="function") try{ out.push(...AG_extra(d1,d2)); }catch(e){}
+  return out; };
+AG.semana=()=>{ const h=hoyISO(), fin=AG.dia(h,7); return AG.lista().filter(n=>!n.hecha&&n.fecha>h&&n.fecha<=fin).concat(AG.pagos(AG.dia(h,1),fin)); };
+/* una línea de nota */
+AG.linea=(n,movil)=>{ const h=hoyISO(), tarde=n.fecha<h;
+  return `<div class="ag-l ${tarde?"tarde":""}"><span>${n.hora?`<b class="ag-h">${n.hora}</b> `:""}📝 ${esc(n.texto)}${tarde?` <small>(era el ${fmtF(n.fecha)})</small>`:""}</span>
+  <span class="ag-b">${movil?"":`<button type="button" class="btn claro ag-mini" title="Cambiar" onclick="AG.nota('${n.id}')">✏️</button>`}<button type="button" class="btn ag-mini" onclick="AG.hecha('${n.id}')">✓ Hecha</button></span></div>`; };
+/* botones de la cabecera: + Nota · Próximos 7 días (rojo/verde) · Toda la agenda */
+AG.botones=movil=>{ const s=AG.semana(), n=s.length;
+  return `<span class="ag-bots"><button type="button" class="btn ag-7 ${n?"rojo":"verde"}" onclick="AG.pantalla()">${n?"🔴":"🟢"} Próximos 7 días${n?` · ${n}`:""}</button>${movil?"":`<button type="button" class="btn claro ag-mini" onclick="AG.toda()">📝 Agenda</button>`}<button type="button" class="btn ag-mini" onclick="AG.nota()">+ Nota</button></span>`; };
+/* nueva nota o cambiarla */
+AG.nota=id=>{ const L=AG.lista(), n=id?L.find(x=>x.id===id):{fecha:hoyISO(),hora:"",texto:""}; if(!n) return;
+  abrir(`<button class="x" value="x">×</button><h2>${id?"Cambiar nota":"Nueva nota de agenda"}</h2>
+    <label>Qué tengo que hacer</label><input id="agt" value="${esc(n.texto)}" placeholder="Por ejemplo: médico, llamar al gestor…" required>
+    <div class="ag-2"><div><label>Qué día</label><input id="agf" type="date" value="${n.fecha}" required></div>
+    <div><label>A qué hora <small class="suave">(si tiene hora)</small></label><input id="agho" type="time" value="${n.hora||""}"></div></div>
+    <p class="suave" style="margin:6px 0 0">Con hora, la app pita y saca un cartel a esa hora (si está abierta).</p>
+    <button class="btn ancho" value="ok">Guardar nota</button>
+    ${id?`<button type="button" class="btn claro ancho" style="margin-top:8px" onclick="AG.google('${n.id}')">🔔 Pasar al Calendario de Google</button><button class="btn rojo ancho" value="borrar" formnovalidate style="margin-top:8px">Borrar nota</button>`:""}`,
+   v=>{ if(v==="borrar"){ D.agenda=L.filter(x=>x.id!==id); D._agBorr=D._agBorr||{}; D._agBorr[id]=Date.now(); }
+        else { n.texto=val("agt").trim(); n.fecha=val("agf"); n.hora=val("agho")||""; n._t=Date.now(); if(!id){ n.id=uid(); n.hecha=false; L.push(n); } }
+        guardar(); pintar(); if(v!=="borrar"&&!id) AG.ofrecerGoogle(n); }); };
+AG.hecha=id=>{ const n=AG.lista().find(x=>x.id===id); if(n){ n.hecha=true; n.cuando=hoyISO(); n._t=Date.now(); guardar(); pintar(); } };
+/* toda la agenda (notas sin hacer) */
+AG.toda=()=>{ const h=hoyISO(), L=AG.lista().filter(n=>!n.hecha).sort(AG.orden);
+  abrir(`<button class="x" value="x">×</button><h2>📝 Agenda</h2><p class="suave" style="margin-top:0">Todas las notas sin hacer. Pulsa una para cambiarla.</p>
+    ${L.length?L.map(n=>`<div class="fila" style="cursor:pointer" onclick="AG.nota('${n.id}')"><span class="${n.fecha<h?"menos":""}">${n.hora?`<b>${n.hora}</b> · `:""}${esc(n.texto)}</span><b>${fmtF(n.fecha)}</b></div>`).join(""):`<div class="vacio">No hay notas pendientes.</div>`}
+    <button type="button" class="btn ancho" style="margin-top:12px" onclick="AG.nota()">+ Nueva nota</button>`,()=>{}); };
+/* PRÓXIMOS 7 DÍAS a pantalla completa */
+AG.pantalla=()=>{ AG.cerrarPantalla(); const h=hoyISO(); let html="";
+  for(let i=0;i<=7;i++){ const f=AG.dia(h,i), N=AG.lista().filter(n=>!n.hecha&&n.fecha===f).sort(AG.orden), P=AG.pagos(f,f);
+    const filas=N.map(n=>`<div class="ag-fi"><span class="ag-hora">${n.hora||"—"}</span><span class="ag-tx">📝 ${esc(n.texto)}</span><span class="ag-acc"><button type="button" class="btn claro" onclick="AG.cerrarPantalla();AG.nota('${n.id}')">✏️ Cambiar</button><button type="button" class="btn claro" onclick="AG.google('${n.id}')">🔔 A Google</button></span></div>`).join("")
+      +P.map(p=>`<div class="ag-fi"><span class="ag-hora">💶</span><span class="ag-tx">${esc(p.texto)}${p.importe?` · <b>${eur(p.importe)}</b>`:""}</span><span class="ag-acc"></span></div>`).join("");
+    html+=`<div class="ag-dia ${i===0?"hoy":""}"><h3>${i===0?"Hoy · ":i===1?"Mañana · ":""}${AG.nomDia(f)}</h3>${filas||`<div class="ag-nada">Nada</div>`}</div>`; }
+  const permiso=("Notification" in window)&&Notification.permission!=="granted";
+  const d=document.createElement("div"); d.id="ag-pant"; d.innerHTML=`<div class="ag-cab"><h2>📅 Próximos 7 días</h2><button type="button" class="btn ag-cerrar" onclick="AG.cerrarPantalla()">✕ Cerrar</button></div>
+   <div class="ag-cuerpo">${html}</div>
+   <div class="ag-pie"><button type="button" class="btn" onclick="AG.cerrarPantalla();AG.nota()">+ Nueva nota</button> <button type="button" class="btn claro" onclick="AG.probar()">🔊 Probar el pitido</button>${permiso?` <button type="button" class="btn claro" onclick="AG.permiso()">🔔 Activar avisos</button>`:""}</div>`;
+  document.body.appendChild(d); };
+AG.cerrarPantalla=()=>{ const d=document.getElementById("ag-pant"); if(d) d.remove(); };
+/* al Calendario de Google: se abre con la cita ya rellena; solo hay que pulsar «Guardar» */
+AG.google=id=>{ const n=AG.lista().find(x=>x.id===id); if(!n) return; const f=n.fecha.replace(/-/g,""); let dates;
+  if(n.hora){ const [hh,mm]=n.hora.split(":"), fin=new Date(n.fecha+"T"+n.hora+":00"); fin.setHours(fin.getHours()+1);
+    const p=x=>String(x).padStart(2,"0"), f2=fin.getFullYear()+p(fin.getMonth()+1)+p(fin.getDate())+"T"+p(fin.getHours())+p(fin.getMinutes())+"00"; dates=f+"T"+hh+mm+"00/"+f2; }
+  else dates=f+"/"+AG.dia(n.fecha,1).replace(/-/g,"");
+  window.open("https://calendar.google.com/calendar/render?action=TEMPLATE&text="+encodeURIComponent(n.texto)+"&dates="+dates+"&ctz=Europe/Madrid&details="+encodeURIComponent("Apuntado en mi agenda de cuentas"),"_blank"); };
+AG.ofrecerGoogle=n=>{ setTimeout(()=>{ abrir(`<button class="x" value="x">×</button><h2>✅ Nota guardada</h2><p>${n.hora?`<b>${fmtF(n.fecha)} a las ${n.hora}</b>`:`<b>${fmtF(n.fecha)}</b>`} · ${esc(n.texto)}</p>
+    <p class="suave">Si quieres que el MÓVIL te avise aunque la app esté cerrada, pásala al Calendario de Google: se abre con la cita rellena y solo pulsas «Guardar».</p>
+    <button type="button" class="btn ancho" onclick="AG.google('${n.id}')">🔔 Pasar al Calendario de Google</button>`,()=>{}); },50); };
+/* AVISOS: a la hora de una nota, pitido + cartel grande (y aviso del ordenador si se permitió) */
+AG.pitido=()=>{ try{ const C=AG.ctx||(AG.ctx=new (window.AudioContext||window.webkitAudioContext)()); if(C.state==="suspended") C.resume();
+  [0,0.45,0.9].forEach(t=>{ const o=C.createOscillator(), g=C.createGain(); o.type="sine"; o.frequency.value=880; g.gain.setValueAtTime(0.0001,C.currentTime+t); g.gain.exponentialRampToValueAtTime(0.35,C.currentTime+t+0.02); g.gain.exponentialRampToValueAtTime(0.0001,C.currentTime+t+0.35); o.connect(g); g.connect(C.destination); o.start(C.currentTime+t); o.stop(C.currentTime+t+0.4); }); }catch(e){}
+  try{ navigator.vibrate&&navigator.vibrate([300,150,300,150,300]); }catch(e){} };
+AG.probar=()=>AG.pitido();
+AG.permiso=()=>{ try{ Notification.requestPermission().then(()=>{ AG.cerrarPantalla(); AG.pantalla(); }); }catch(e){} };
+AG.vistos=()=>{ try{ return JSON.parse(localStorage.getItem("agVistos")||"{}"); }catch(e){ return {}; } };
+AG.cartel=n=>{ if(document.getElementById("ag-cartel")) return; const d=document.createElement("div"); d.id="ag-cartel";
+  d.innerHTML=`<div class="ag-cj"><div class="ag-ico">⏰</div><div class="ag-ch">${n.hora}</div><div class="ag-ct">${esc(n.texto)}</div>
+   <button type="button" class="btn ag-visto" onclick="AG.visto('${n.id}')">Visto</button><button type="button" class="btn claro ag-visto" onclick="AG.visto('${n.id}',1)">✓ Ya está hecho</button></div>`;
+  document.body.appendChild(d); AG.pitido(); AG.rep=setInterval(AG.pitido,20000);
+  try{ if(("Notification" in window)&&Notification.permission==="granted") new Notification("⏰ "+n.hora+" · "+n.texto,{body:"Agenda",requireInteraction:true}); }catch(e){} };
+AG.visto=(id,hecha)=>{ clearInterval(AG.rep); const d=document.getElementById("ag-cartel"); if(d) d.remove(); if(hecha) AG.hecha(id); };
+AG.mirar=()=>{ try{ if(typeof D==="undefined"||!D) return; const ahora=new Date(), h=hoyISO(), hm=String(ahora.getHours()).padStart(2,"0")+":"+String(ahora.getMinutes()).padStart(2,"0"), V2=AG.vistos();
+  const n=AG.lista().find(x=>!x.hecha&&x.fecha===h&&x.hora&&x.hora<=hm&&!V2[x.id+"|"+x.fecha+"|"+x.hora]);
+  if(n){ V2[n.id+"|"+n.fecha+"|"+n.hora]=1; localStorage.setItem("agVistos",JSON.stringify(V2)); AG.cartel(n); } }catch(e){} };
+setInterval(AG.mirar,20000); setTimeout(AG.mirar,3000);
+/* al primer toque en la página se despierta el sonido (los navegadores lo exigen) */
+document.addEventListener("pointerdown",()=>{ try{ if(!AG.ctx){ AG.ctx=new (window.AudioContext||window.webkitAudioContext)(); } if(AG.ctx.state==="suspended") AG.ctx.resume(); }catch(e){} },{once:true});
+(function(){ const st=document.createElement("style"); st.textContent=`
+.ag-l{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--linea,#e5e7eb);font-size:17px}.ag-l.tarde span:first-child{color:#b91c1c}
+.ag-h{display:inline-block;min-width:52px;color:var(--acento,#2563eb)}.ag-b{display:flex;gap:6px;flex-shrink:0}.ag-mini{padding:6px 12px!important;font-size:15px!important}
+.ag-bots{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.ag-7{padding:7px 14px!important;font-size:15px!important;font-weight:800;color:#fff!important;border:0}.ag-7.rojo{background:#dc2626!important}.ag-7.verde{background:#16a34a!important}
+.ag-2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#ag-pant{position:fixed;inset:0;z-index:9999;background:#fff;color:#111;display:flex;flex-direction:column;font-size:19px}
+#ag-pant .ag-cab{display:flex;justify-content:space-between;align-items:center;padding:16px 24px;border-bottom:2px solid #e5e7eb}#ag-pant h2{margin:0;font-size:28px}
+#ag-pant .ag-cerrar{font-size:19px;padding:10px 22px}#ag-pant .ag-cuerpo{flex:1;overflow-y:auto;padding:10px 24px;display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:14px;align-content:start}
+#ag-pant .ag-dia{border:2px solid #e5e7eb;border-radius:12px;padding:12px 16px}#ag-pant .ag-dia.hoy{border-color:#2563eb;background:#eff6ff}#ag-pant h3{margin:0 0 8px;font-size:21px}
+#ag-pant .ag-fi{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid #f1f5f9;flex-wrap:wrap}#ag-pant .ag-hora{font-weight:800;min-width:58px;color:#2563eb}#ag-pant .ag-tx{flex:1;min-width:150px}
+#ag-pant .ag-acc{display:flex;gap:6px}#ag-pant .ag-acc .btn{font-size:14px;padding:5px 10px}#ag-pant .ag-nada{color:#9ca3af;font-style:italic}#ag-pant .ag-pie{padding:12px 24px;border-top:2px solid #e5e7eb;display:flex;gap:10px;flex-wrap:wrap}
+#ag-cartel{position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center}
+#ag-cartel .ag-cj{background:#fff;color:#111;border:6px solid #dc2626;border-radius:18px;padding:28px 34px;max-width:560px;width:90%;text-align:center}
+#ag-cartel .ag-ico{font-size:60px}#ag-cartel .ag-ch{font-size:40px;font-weight:900;color:#dc2626}#ag-cartel .ag-ct{font-size:28px;font-weight:700;margin:10px 0 20px}#ag-cartel .ag-visto{font-size:21px;padding:12px 26px;margin:6px}
+@media (max-width:700px){#ag-pant .ag-cuerpo{grid-template-columns:1fr;padding:10px 12px}#ag-pant{font-size:18px}.ag-l{font-size:16px}}`; document.head.appendChild(st); })();
+
 /* ===== 13-12 BLOQUE 6 (José): MÓVIL «de viaje» + PRECIOS AUTOMÁTICOS ===== */
 /* Móvil: una sola pantalla: saldos, lo de hoy, el mes, últimos apuntes. Lo demás en «Ver gráficas y todo». */
 function sencilloB6(){
@@ -1156,17 +1253,17 @@ function sencilloB6b(){
   const M=D.movs.filter(m=>mesDe(m.fecha)===ym&&cuenta_(m)&&!m.tras);
   const ent=M.filter(m=>m.tipo==="ingreso").reduce((s,m)=>s+m.importe,0), sal=M.filter(m=>m.tipo==="gasto").reduce((s,m)=>s+m.importe,0);
   const notas=notasHoyB2(), pend=pendientes();
-  const lim30=new Date(Date.now()+30*864e5).toISOString().slice(0,10); const prox=(D.agenda||[]).filter(a=>!a.hecha&&a.fecha>hoy&&a.fecha<=lim30).sort((a,b)=>a.fecha.localeCompare(b.fecha)).slice(0,3);
+  const lim30=new Date(Date.now()+30*864e5).toISOString().slice(0,10); const prox=(D.agenda||[]).filter(a=>!a.hecha&&a.fecha>hoy&&a.fecha<=lim30).sort(AG.orden).slice(0,3);
   const ult=D.movs.filter(m=>!(m.tras&&m.tipo==="ingreso")).slice().sort((a,b)=>b.fecha.localeCompare(a.fecha)||(b.creado||0)-(a.creado||0)).slice(0,40);
-  const agenda=notas.map(n=>`<div class="vj-f ${n.fecha<hoy?"menos":""}"><span>📝 ${esc(n.texto)}</span><button class="btn b2-mini" onclick="hechaB2('${n.id}')">Hecho</button></div>`).join("")
+  const agenda=notas.map(n=>`<div class="vj-f ${n.fecha<hoy?"menos":""}"><span>${n.hora?`<b>${n.hora}</b> `:""}📝 ${esc(n.texto)}</span><button class="btn b2-mini" onclick="hechaB2('${n.id}')">Hecho</button></div>`).join("")
     +pend.map(({r,ym:x})=>`<div class="vj-f"><span>🔔 ${esc(r.texto)} · <b>${eur(r.importe)}</b></span><button class="btn b2-mini" onclick="hecho('${r.id}','${x}')">Hecho</button></div>`).join("")
-    +prox.map(a=>`<div class="vj-f suave"><span>📅 ${fmtF(a.fecha)} · ${esc(a.texto)}</span></div>`).join("");
+    +prox.map(a=>`<div class="vj-f suave"><span>📅 ${fmtF(a.fecha)}${a.hora?" · "+a.hora:""} · ${esc(a.texto)}</span></div>`).join("");
   V.innerHTML=`<div class="vj">
   <div class="vj-dos">
     <div class="tarjeta vj-c vj-k"><div class="vj-t">Entradas · ${nombreMes(ym).split(" ")[0]}</div><b class="mas">${eur(ent)}</b></div>
     <div class="tarjeta vj-c vj-k"><div class="vj-t">Salidas · ${nombreMes(ym).split(" ")[0]}</div><b class="menos">${eur(sal)}</b></div>
   </div>
-  <div class="tarjeta vj-c"><div class="vj-t">📅 Agenda</div>${agenda||`<div class="suave">Nada en los próximos 30 días.</div>`}</div>
+  <div class="tarjeta vj-c"><div class="vj-t ag-vjt">📅 Agenda ${AG.botones(true)}</div>${agenda||`<div class="suave">Nada en los próximos 30 días.</div>`}</div>
   <div class="tarjeta vj-c"><div class="vj-t">Movimientos</div><div class="vj-l vj-lg">${ult.map(x=>`<div onclick="editar('${x.id}')"><span>${esc(x.concepto||x.categoria)}<small>${fmtF(x.fecha)} · ${esc(x.tras?nomCuenta(x.cuenta)+" → …":nomCuenta(x.cuenta))}</small></span><b class="${x.tras?"":x.tipo==="ingreso"?"mas":"menos"}">${x.tras?"🔁 ":x.tipo==="ingreso"?"+":"−"}${eur(x.importe)}</b></div>`).join("")||`<div class="vacio">Aún no hay nada apuntado.</div>`}</div></div>
   <button class="btn claro btnver" onclick="verTodo=true;pintar()">📊 Ver todo</button></div>`;
 }
@@ -1213,6 +1310,10 @@ function plegarPanelB2(){ document.querySelectorAll(".b2-dos > .tarjeta.b2-c").f
 const pintarPleg0=pintar; pintar=function(){ pintarPleg0.apply(this,arguments); try{ plegarPanelB2(); }catch(e){} };
 document.head.insertAdjacentHTML("beforeend",`<style>.b2-dos > .tarjeta.b2-c{position:relative}.b2-pleg{position:absolute;top:14px;right:14px;padding:6px 12px!important}.b2-cerrada{pointer-events:auto}.b2-cerrada > :not(h2):not(.b2-pleg){display:none!important}.b2-cerrada{min-height:0!important}</style>`);
 setTimeout(()=>{ try{ plegarPanelB2(); }catch(e){} },0);
+/* José 13-12: AGENDA nueva (horas, próximos 7 días, pitido y cartel, Calendario de Google) */
+notasHoyB2=AG.hoyNotas; notaB2=AG.nota; hechaB2=AG.hecha; agendaTodaB2=AG.toda;
+(function(){ const st=document.createElement('style'); st.textContent='.ag-vjt{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;opacity:1!important}.ag-vjt .ag-bots{text-transform:none;letter-spacing:0}'; document.head.appendChild(st); })();
+
 cargar(); migrarB1(); editar=editarB1; pintar();
 let eraEstrecho=estrecho(); addEventListener("resize",()=>{ if(estrecho()!==eraEstrecho){ eraEstrecho=estrecho(); if(!dlg.open) pintar(); } });
 if ("serviceWorker" in navigator && location.protocol==="https:") navigator.serviceWorker.register("sw.js");
@@ -1232,7 +1333,7 @@ const ARCH=CLAVE+".json", K_ON=CLAVE+"-drive", K_ULT=CLAVE+"-drive-ult";
 let token=null, caduca=0, fileId=null, ocupado=false, foto=null, subirT=null;
 const ahora=()=>Date.now();
 const MOVIL=!!window.__forzarMovil||matchMedia("(pointer:coarse)").matches&&!matchMedia("(pointer:fine)").matches;
-const cfgH=d=>{ const c=Object.assign({},d); ["movs","_borr","_mod","_modCfg","ultimaCopia"].forEach(k=>delete c[k]); return JSON.stringify(c); };
+const cfgH=d=>{ const c=Object.assign({},d); ["movs","_borr","_mod","_modCfg","ultimaCopia","agenda","_agBorr"].forEach(k=>delete c[k]); return JSON.stringify(c); };
 let cfgFoto=null;
 const huella=m=>{ const c=Object.assign({},m); delete c._t; return JSON.stringify(c); };
 function fotoDe(d){ const f={}; (d.movs||[]).forEach(m=>{ f[m.id]=huella(m); }); return f; }
@@ -1253,6 +1354,10 @@ function juntar(a,b){ if(!b) return a; if(!a) return b;
   const r=JSON.parse(JSON.stringify(nuevo)), mv={};
   (viejo.movs||[]).concat(nuevo.movs||[]).forEach(m=>{ const y=mv[m.id]; if(!y||(+m._t||+m.creado||0)>=(+y._t||+y.creado||0)) mv[m.id]=m; });
   r.movs=Object.values(mv).filter(m=>{ const t=borr[m.id]; return !t||(+m._t||0)>t; });
+  /* agenda (13-12): nota a nota, gana la última cambiada; lo borrado no vuelve */
+  const ab=Object.assign({},b._agBorr||{}); Object.keys(a._agBorr||{}).forEach(k=>{ ab[k]=Math.max(+ab[k]||0,+a._agBorr[k]||0); });
+  const ag={}; (viejo.agenda||[]).concat(nuevo.agenda||[]).forEach(n=>{ const y=ag[n.id]; if(!y||(+n._t||0)>=(+y._t||0)) ag[n.id]=n; });
+  r.agenda=Object.values(ag).filter(n=>{ const t=ab[n.id]; return !t||(+n._t||0)>t; }); r._agBorr=ab;
   r._borr=borr; r._mod=Math.max(+a._mod||0,+b._mod||0); r._modCfg=Math.max(+a._modCfg||0,+b._modCfg||0); return r; }
 /* 1.ª vez en este aparato: si en Drive ya hay datos, se toman ENTEROS (los del ordenador)
    y solo se añaden los apuntes que este aparato hizo DESPUÉS del último de Drive. El móvil no puede ser el primero. */
