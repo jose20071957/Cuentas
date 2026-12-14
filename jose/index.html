@@ -202,7 +202,7 @@ const dq = s => decodeURIComponent(s);
 const INICIAL = {
   cuentas:[{id:"c1",nombre:"Banco",inicial:0},{id:"c2",nombre:"Efectivo",inicial:0}],
   categorias:{gasto:["Comida","Casa","Transporte","Ocio","Ropa","Salud","Suscripciones","Regalos","Otros"],ingreso:["Nómina","Extra","Regalo","Otros"]},
-  movs:[], limites:{}, metas:[], ultimaCopia:null
+  movs:[], limites:{}, metas:[], repes:[], ultimaCopia:null
 };
 const COLORES=["#6366f1","#10b981","#f97316","#14b8a6","#f59e0b","#0ea5e9","#ec4899","#8b5cf6","#ef4444","#84cc16","#64748b","#a16207"];
 const ICONOS_BASE={Comida:"🛒",Casa:"🏠",Transporte:"🚌",Ocio:"🎬",Ropa:"👕",Salud:"💊",Suscripciones:"📺",Regalos:"🎁",Otros:"📦","Nómina":"💼",Extra:"➕",Regalo:"🎁"};
@@ -366,7 +366,7 @@ function listaMovimientos(ym,m){
   const ord={recientes:(a,b)=>b.fecha.localeCompare(a.fecha)||(b.creado||0)-(a.creado||0),antiguos:(a,b)=>a.fecha.localeCompare(b.fecha)||(a.creado||0)-(b.creado||0),mayor:(a,b)=>b.importe-a.importe,menor:(a,b)=>a.importe-b.importe};
   arr.sort(ord[fOrden]);
   const filas = arr.length ? arr.map(x=>{ const i=info(x.tipo,x.categoria);
-    return `<div class="mv" onclick="editar('${x.id}')"><div class="con"><div>${esc(x.concepto||x.categoria)}</div>${x.nota?`<div class="nota">${esc(x.nota)}</div>`:""}</div><div class="cat"><span class="chip"><span style="color:${i.color}">●</span>${i.icono} ${esc(x.categoria)}</span></div><div class="fec">${fmtF(x.fecha)}</div><div class="imp ${x.tipo==="ingreso"?"mas":"menos"}">${x.tipo==="ingreso"?"+":"−"}${eur(x.importe)}</div><div class="acc">✏️</div></div>`; }).join("")
+    return `<div class="mv" onclick="editar('${x.id}')"><div class="con"><div>${x.repe?"🔁 ":""}${esc(x.concepto||x.categoria)}</div>${x.nota?`<div class="nota">${esc(x.nota)}</div>`:""}</div><div class="cat"><span class="chip"><span style="color:${i.color}">●</span>${i.icono} ${esc(x.categoria)}</span></div><div class="fec">${fmtF(x.fecha)}</div><div class="imp ${x.tipo==="ingreso"?"mas":"menos"}">${x.tipo==="ingreso"?"+":"−"}${eur(x.importe)}</div><div class="acc">✏️</div></div>`; }).join("")
     : `<div class="vacio">No hay movimientos que mostrar.<br>Añade un ingreso o gasto, o cambia los filtros.</div>`;
   return `<div class="tcab"><div><h2 style="text-transform:none">Movimientos de ${nombreMes(ym)}</h2><div class="sub">Mostrando ${arr.length} de ${m.length} movimientos · pulsa uno para cambiarlo o borrarlo</div></div><button class="btn solo-ancho" onclick="editar()">+ Nuevo movimiento</button></div>
    <div class="filtros"><input class="busca" placeholder="🔍 Buscar por concepto, categoría o nota…" value="${esc(fBusca)}" oninput="fBusca=this.value;refrescarLista()">
@@ -495,9 +495,11 @@ function editar(id){
    <label>Nota (opcional)</label><input id="mn2" value="${esc(m.nota||"")}">
    <label>Cuenta</label><select id="mu">${D.cuentas.map(c=>`<option value="${c.id}" ${c.id===m.cuenta?"selected":""}>${esc(c.nombre)}</option>`).join("")}</select>
    <label>Fecha</label><input id="mf" type="date" value="${m.fecha}" required>
+   <label>¿Se repite?</label><select id="mr"><option value="">No, solo esta vez</option><option value="mes" ${(window.REP&&REP.de(m)||{}).cada==="mes"?"selected":""}>Sí, cada mes (se apunta solo)</option><option value="año" ${(window.REP&&REP.de(m)||{}).cada==="año"?"selected":""}>Sí, cada año (se apunta solo)</option></select>
+   ${window.REP&&REP.de(m)?`<button type="button" class="btn claro ancho" onclick="REP.google('${m.repe}')">📅 Pasar a Google Calendar (para que suene con la app cerrada)</button>`:""}
    <button class="btn ancho" value="ok">Guardar movimiento</button>${id?`<button class="btn rojo ancho" value="borrar" formnovalidate>Borrar</button>`:""}`,
    v=>{ if(v==="borrar"){ if(confirm("¿Borrar este movimiento?")) D.movs=D.movs.filter(x=>x.id!==id); }
-        else { Object.assign(m,{tipo,importe:Math.round(+val("mi")*100)/100,categoria:val("mc"),concepto:val("mt").trim(),nota:val("mn2").trim(),cuenta:val("mu"),fecha:val("mf")}); if(!m.nota) delete m.nota; if(!id){m.id=uid();m.creado=Date.now();D.movs.push(m);} mesSel=mesDe(m.fecha); }
+        else { Object.assign(m,{tipo,importe:Math.round(+val("mi")*100)/100,categoria:val("mc"),concepto:val("mt").trim(),nota:val("mn2").trim(),cuenta:val("mu"),fecha:val("mf")}); if(!m.nota) delete m.nota; if(!id){m.id=uid();m.creado=Date.now();D.movs.push(m);} if(window.REP) REP.alGuardar(m,val("mr")); mesSel=mesDe(m.fecha); }
         guardar(); pintar(); });
   const tg=document.getElementById("tg"), ti=document.getElementById("ti");
   const ponTipo=t=>{ tipo=t; tg.className="btn"+(t==="gasto"?"":" claro"); ti.className="btn"+(t==="ingreso"?"":" claro"); document.getElementById("mc").innerHTML=opciones(t); };
@@ -583,5 +585,82 @@ foto=fotoDe(D); marcar();
 </script>
 <script>/* José 12-12: ENTER en una ventana GUARDA (antes no dejaba salir) */
 document.addEventListener("keydown",e=>{ if(e.key!=="Enter"||e.isComposing) return; const el=e.target, d=el&&el.closest&&el.closest("dialog"); if(!d) return;
-  if(el.tagName==="TEXTAREA"||el.tagName==="BUTTON") return; const ok=d.querySelector('button[value="ok"]'); if(!ok) return; e.preventDefault(); ok.click(); },true);</script></body>
+  if(el.tagName==="TEXTAREA"||el.tagName==="BUTTON") return; const ok=d.querySelector('button[value="ok"]'); if(!ok) return; e.preventDefault(); ok.click(); },true);</script><script>/* José 14-12 (como en la app de Alex): APUNTES QUE SE REPITEN cada mes o cada año + AVISO DE PAGO con cartel grande y pitido.
+   - Al apuntar, «¿Se repite?» = cada mes / cada año. La app apunta sola las siguientes fechas al abrirse.
+   - Cada fecha apuntada sola tiene un número fijo (serie_fecha): aunque se apunte en el móvil y en el PC, no se duplica.
+   - Aviso: 3 días antes y el mismo día sale arriba y, una vez al día, un cartel grande con pitido.
+   - Con la app cerrada no puede pitar: botón «Pasar a Google Calendar» (una sola vez por pago, se repite solo allí). */
+(function(){
+const R={};
+const dmes=(y,m)=>new Date(y,m,0).getDate();
+const pad=n=>String(n).padStart(2,"0");
+R.lista=()=>{ if(!D.repes) D.repes=[]; return D.repes; };
+R.de=m=>m&&m.repe?R.lista().find(r=>r.id===m.repe):null;
+R.sig=r=>{ let [y,m]=r.ultima.split("-").map(Number); if(r.cada==="año") y++; else { m++; if(m>12){m=1;y++;} }
+  return y+"-"+pad(m)+"-"+pad(Math.min(r.dia,dmes(y,m))); };
+R.dias=f=>{ const [y,m,d]=f.split("-").map(Number), h=new Date(); return Math.round((new Date(y,m-1,d)-new Date(h.getFullYear(),h.getMonth(),h.getDate()))/864e5); };
+R.texto=r=>r.cada==="año"?"cada año, el "+(+r.ultima.slice(8))+"/"+r.ultima.slice(5,7):"cada mes, el día "+r.dia;
+/* apuntar solas las fechas que ya han llegado */
+R.generar=()=>{ if(typeof D==="undefined"||!D) return; const hoy=hoyISO(); let hay=false; const borr=D._borr||{};
+  R.lista().forEach(r=>{ let n=R.sig(r), g=0; while(n<=hoy&&g++<400){ const id=r.id+"_"+n;
+      if(!D.movs.some(x=>x.id===id)&&!borr[id]){ D.movs.push({id,tipo:r.tipo,importe:r.importe,categoria:r.categoria,concepto:r.concepto,cuenta:r.cuenta,fecha:n,creado:Date.now(),repe:r.id}); }
+      r.ultima=n; hay=true; n=R.sig(r); } });
+  if(hay) guardar(); return hay; };
+/* al guardar un apunte desde la ventana */
+R.alGuardar=(m,cada)=>{ let r=R.de(m);
+  if(cada){ const campos={tipo:m.tipo,importe:m.importe,categoria:m.categoria,concepto:m.concepto,cuenta:m.cuenta,cada};
+    if(r){ Object.assign(r,campos); if(m.fecha>r.ultima) r.ultima=m.fecha; if(r.ultima===m.fecha) r.dia=+m.fecha.slice(8); }
+    else { r=Object.assign({id:uid(),dia:+m.fecha.slice(8),ultima:m.fecha},campos); R.lista().push(r); m.repe=r.id; } }
+  else if(r){ D.repes=R.lista().filter(x=>x!==r); delete m.repe; } };
+/* Google Calendar: un evento que se repite solo (a las 10 de la mañana) */
+R.google=id=>{ const r=R.lista().find(x=>x.id===id); if(!r) return; const n=R.sig(r).replace(/-/g,"");
+  const q=new URLSearchParams({action:"TEMPLATE",text:"💶 Pago: "+(r.concepto||r.categoria)+" ("+eur(r.importe)+")",dates:n+"T100000/"+n+"T101500",ctz:"Europe/Madrid",
+    recur:"RRULE:FREQ="+(r.cada==="año"?"YEARLY":"MONTHLY"),details:"Aviso puesto desde la app Cuentas de Jose. Se apunta solo en la app."});
+  window.open("https://calendar.google.com/calendar/render?"+q.toString(),"_blank"); };
+/* lo que viene: hoy y los 3 próximos días */
+R.vienen=()=>{ const hoy=hoyISO(), out=[];
+  D.movs.filter(m=>m.repe&&m.fecha===hoy).forEach(m=>{ const r=R.de(m); if(r) out.push({r,f:hoy,d:0}); });
+  R.lista().forEach(r=>{ const f=R.sig(r), d=R.dias(f); if(d>=0&&d<=3&&!out.some(o=>o.r===r&&o.f===f)) out.push({r,f,d}); });
+  return out.sort((a,b)=>a.d-b.d); };
+const cuando=d=>d===0?"HOY":d===1?"mañana":"dentro de "+d+" días";
+R.lineas=v=>v.map(o=>`<div class="fila"><span><b>${esc(o.r.concepto||o.r.categoria)}</b><br><span class="suave">${cuando(o.d)} · ${fmtF(o.f)}${o.d===0?" · ya apuntado":""}</span></span><b class="${o.r.tipo==="ingreso"?"mas":"menos"}">${eur(o.r.importe)}</b></div>`).join("");
+/* pitido (en el móvil suena al primer toque si aún no se ha tocado la pantalla) */
+let ac=null, pend=false;
+const pita=()=>{ try{ ac=ac||new (window.AudioContext||window.webkitAudioContext)(); if(ac.state==="suspended"){ pend=true; ac.resume().catch(()=>{}); return; }
+  [0,.35,.7].forEach(t=>{ const o=ac.createOscillator(), g=ac.createGain(); o.frequency.value=880; g.gain.setValueAtTime(.0001,ac.currentTime+t); g.gain.exponentialRampToValueAtTime(.5,ac.currentTime+t+.02); g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+t+.28); o.connect(g); g.connect(ac.destination); o.start(ac.currentTime+t); o.stop(ac.currentTime+t+.3); }); }catch(e){} };
+["pointerdown","keydown"].forEach(ev=>document.addEventListener(ev,()=>{ if(ac&&ac.state==="suspended") ac.resume().then(()=>{ if(pend){ pend=false; pita(); } }).catch(()=>{}); },true));
+/* el cartel grande, una vez al día */
+let rep=null;
+R.cartel=()=>{ const v=R.vienen(); if(!v.length||document.getElementById("rp-cartel")) return;
+  const k="joseAvisoPago-"+hoyISO()+"-"+v.map(o=>o.r.id+o.f).join(","); if(localStorage.getItem(k)) return;
+  const c=document.createElement("div"); c.id="rp-cartel";
+  c.innerHTML=`<div class="rp-caja"><div class="rp-tit">🔔 No te olvides de estos pagos</div>${R.lineas(v)}
+   <button class="btn ancho" id="rp-ok">Entendido</button></div>`;
+  document.body.appendChild(c);
+  document.getElementById("rp-ok").onclick=()=>{ localStorage.setItem(k,"1"); clearInterval(rep); c.remove(); };
+  pita(); let n=0; clearInterval(rep); rep=setInterval(()=>{ if(!document.getElementById("rp-cartel")||++n>5) return clearInterval(rep); pita(); },20000); };
+/* tarjetas en Inicio */
+R.tarjetas=()=>{ const lista=R.lista(); if(!lista.length) return; const v=R.vienen();
+  const aviso=v.length?`<div class="tarjeta rp-aviso"><h2>🔔 Pagos que vienen</h2>${R.lineas(v)}</div>`:"";
+  const todos=`<div class="tarjeta"><h2>🔁 Se apuntan solos</h2>${lista.slice().sort((a,b)=>R.sig(a).localeCompare(R.sig(b))).map(r=>`<div class="fila" style="display:block"><div style="display:flex;justify-content:space-between;gap:10px"><span><b>${esc(r.concepto||r.categoria)}</b><br><span class="suave">${R.texto(r)} · el próximo: ${fmtF(R.sig(r))}</span></span><b class="${r.tipo==="ingreso"?"mas":"menos"}">${eur(r.importe)}</b></div>
+     <div style="display:flex;gap:8px;margin-top:8px"><button class="btn claro" style="flex:1" onclick="REP.google('${r.id}')">📅 Pasar a Google</button><button class="btn claro" style="flex:1" onclick="REP.editarUltimo('${r.id}')">Cambiar</button></div></div>`).join("")}
+     <p class="suave" style="margin:10px 0 0">Para que el móvil avise aunque la app esté cerrada, pulsa una vez «Pasar a Google» en cada pago y luego «Guardar» en Google.</p></div>`;
+  const mv=document.getElementById("movs"); if(mv) mv.insertAdjacentHTML("beforebegin",todos); else V.insertAdjacentHTML("beforeend",todos);
+  if(aviso){ const k=V.querySelector(".rej"); if(k) k.insertAdjacentHTML("beforebegin",aviso); else V.insertAdjacentHTML("afterbegin",aviso); } };
+R.editarUltimo=id=>{ const ms=D.movs.filter(m=>m.repe===id).sort((a,b)=>b.fecha.localeCompare(a.fecha)); if(ms[0]) editar(ms[0].id); };
+const st=document.createElement("style"); st.textContent=`#rp-cartel{position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px}
+#rp-cartel .rp-caja{background:var(--panel);color:var(--texto);border:4px solid var(--rojo);border-radius:18px;padding:20px;width:min(520px,94vw);box-shadow:0 10px 40px rgba(0,0,0,.4)}
+#rp-cartel .rp-tit{font-size:24px;font-weight:800;color:var(--rojo);margin-bottom:8px}
+#rp-cartel .fila{font-size:19px}
+.rp-aviso{border:2px solid var(--rojo);background:color-mix(in srgb,var(--rojo) 9%,var(--panel))}
+#vista>.tarjeta{margin-bottom:14px}`; document.head.appendChild(st);
+/* enganchar con la app */
+const pintarOrig=pintar;
+window.pintar=pintar=function(){ R.generar(); pintarOrig(); if(vista==="panel"&&modo!=="anio") R.tarjetas(); R.cartel(); };
+setInterval(()=>{ if(R.generar()) pintar(); else R.cartel(); },10*60*1000);
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden){ if(R.generar()) pintar(); else R.cartel(); } });
+window.REP=R;
+pintar();
+})();</script>
+</body>
 </html>
