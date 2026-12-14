@@ -845,9 +845,13 @@ function saldosMesB2(C,tot,hoy){
   const primero=(D.movs.map(m=>m.fecha).sort()[0]||hoy).slice(0,7), opts=[`<option value="">Hoy (${fmtF(hoy)})</option>`];
   let ym=mesDe(hoy); ym=sumaMes(ym,-1);
   while(ym>=primero){ const [y,m]=ym.split("-").map(Number), fin=ym+"-"+String(new Date(y,m,0).getDate()).padStart(2,"0"); opts.push(`<option value="${fin}" ${finSaldoB2===fin?"selected":""}>Final de ${nombreMes(ym)}</option>`); ym=sumaMes(ym,-1); }
-  return `<div class="tarjeta b2-c"><div class="b2-sal">${cs.map(([c,s])=>`<div><div class="b2-et">${esc(c.nombre)}</div><div class="b2-va ${s<0?"menos":""}">${eur(s)}</div></div>`).join("")}
+  return `<div class="tarjeta b2-c"><div class="b2-sal">${cs.map(([c,s])=>`<div><div class="b2-et">${esc(c.nombre)}</div><div class="b2-va ${s<0?"menos":""}">${eur(s)}</div>${c.cierre?`<div class="suave" style="font-size:12px">cerrada el ${fmtF(c.cierre)}</div>`:""}</div>`).join("")}
     <div class="b2-total"><div class="b2-et">Dinero total</div><div class="b2-va azul">${eur(total)}</div></div></div>
-    <div class="b2-pie">Saldos a <select onchange="finSaldoB2=this.value||null;pintar()" style="font-size:15px;padding:4px 8px;border-radius:8px">${opts.join("")}</select></div></div>`; }
+    <div class="b2-pie">Saldos a <select onchange="finSaldoB2=this.value||null;pintar()" style="font-size:15px;padding:4px 8px;border-radius:8px">${opts.join("")}</select></div>${cerradasB2()}</div>`; }
+/* José 14-12: constancia de las cuentas cerradas (fecha = su último apunte) */
+function cerradasB2(){ const L=(D.cuentas||[]).filter(c=>c.cierre).sort((a,b)=>a.cierre<b.cierre?-1:1); return L.length?`<div class="suave" style="font-size:13px;margin-top:6px">Cuentas cerradas: ${L.map(c=>`${esc(c.nombre)} (${fmtF(c.cierre)})`).join(" · ")}</div>`:""; }
+function cierres1412(){ if(!D||!D.cuentas||D._cierres1412) return; const F={sabadell:"2026-04-25",cajamar:"2026-04-29",renta4:"2026-06-05"}; let n=0; D.cuentas.forEach(c=>{ if(F[c.id]&&!c.cierre){ c.cierre=F[c.id]; n++; } }); D._cierres1412=1; if(n) guardar(); }
+const pintar_cierres=pintar; pintar=function(){ try{ cierres1412(); }catch(e){} return pintar_cierres.apply(this,arguments); };
 /* ===== BLOQUE 3 (José 13-12): VISTA MENSUAL al estilo de casa — totales con su desglose, apuntes justo debajo, cajas justas ===== */
 function grupoDeB3(t,c){ const g=GRUPOS_B1[t].find(([n,cs])=>cs.includes(c)); return g?g[0]:"Otras"; }
 /* José 13-12: Hogar, Regalos y Cenas especiales suben al nivel de Casa */
