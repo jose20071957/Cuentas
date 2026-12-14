@@ -482,6 +482,103 @@ function hecho(id,ym){ const r=D.recordatorios.find(x=>x.id===id); const hoy=hoy
      if(r.destino) D.movs.push({id:uid(),tipo:"ingreso",fecha:fe,importe:imp,categoria:r.categoria,concepto:r.texto,cuenta:r.destino,creado:t+1});
      r.hechos[ym]=true; guardar(); pintar(); }); }
 
+/* ===== AGENDA (José 13-12): hoy a la vista, botón «Próximos 7 días» (rojo si hay algo, verde si no)
+   a pantalla completa, horas, aviso con pitido y cartel, y botón para pasar la cita al Calendario de Google.
+   Sirve para las dos apps (la mía y la de casa). Cada app puede definir AG_extra(d1,d2) con sus pagos. ===== */
+const AG={};
+AG.lista=()=>{ D.agenda=D.agenda||[]; return D.agenda; };
+AG.dia=(f,n)=>{ const d=new Date(f+"T12:00:00"); d.setDate(d.getDate()+n); return d.toISOString().slice(0,10); };
+AG.nomDia=f=>{ const s=new Date(f+"T12:00:00").toLocaleDateString("es-ES",{weekday:"long",day:"numeric",month:"long"}); return s.charAt(0).toUpperCase()+s.slice(1); };
+AG.orden=(a,b)=>a.fecha.localeCompare(b.fecha)||((a.hora?0:1)-(b.hora?0:1))||(a.hora||"").localeCompare(b.hora||"");
+AG.hoyNotas=()=>{ const h=hoyISO(); return AG.lista().filter(n=>!n.hecha&&n.fecha<=h).sort(AG.orden); };
+/* pagos fijos (recordatorios) que tocan cada día, y lo que añada cada app */
+AG.pagos=(d1,d2)=>{ const out=[]; for(let f=d1; f<=d2; f=AG.dia(f,1)){ const ym=f.slice(0,7), dd=+f.slice(8,10);
+    (D.recordatorios||[]).forEach(r=>{ if((r.desde||"")>ym||(r.hechos&&r.hechos[ym])) return;
+      if(r.dia==="fin"?dd===25:+r.dia===dd) out.push({fecha:f,texto:r.texto+(r.dia==="fin"?" (a final de mes)":""),importe:r.importe,pago:1}); }); }
+  if(typeof AG_extra==="function") try{ out.push(...AG_extra(d1,d2)); }catch(e){}
+  return out; };
+AG.semana=()=>{ const h=hoyISO(), fin=AG.dia(h,7); return AG.lista().filter(n=>!n.hecha&&n.fecha>h&&n.fecha<=fin).concat(AG.pagos(AG.dia(h,1),fin)); };
+/* una línea de nota */
+AG.linea=(n,movil)=>{ const h=hoyISO(), tarde=n.fecha<h;
+  return `<div class="ag-l ${tarde?"tarde":""}"><span>${n.hora?`<b class="ag-h">${n.hora}</b> `:""}📝 ${esc(n.texto)}${tarde?` <small>(era el ${fmtF(n.fecha)})</small>`:""}</span>
+  <span class="ag-b">${movil?"":`<button type="button" class="btn claro ag-mini" title="Cambiar" onclick="AG.nota('${n.id}')">✏️</button>`}<button type="button" class="btn ag-mini" onclick="AG.hecha('${n.id}')">✓ Hecha</button></span></div>`; };
+/* botones de la cabecera: + Nota · Próximos 7 días (rojo/verde) · Toda la agenda */
+AG.botones=movil=>{ const s=AG.semana(), n=s.length;
+  return `<span class="ag-bots"><button type="button" class="btn ag-7 ${n?"rojo":"verde"}" onclick="AG.pantalla()">${n?"🔴":"🟢"} Próximos 7 días${n?` · ${n}`:""}</button>${movil?"":`<button type="button" class="btn claro ag-mini" onclick="AG.toda()">📝 Agenda</button>`}<button type="button" class="btn ag-mini" onclick="AG.nota()">+ Nota</button></span>`; };
+/* nueva nota o cambiarla */
+AG.nota=id=>{ const L=AG.lista(), n=id?L.find(x=>x.id===id):{fecha:hoyISO(),hora:"",texto:""}; if(!n) return;
+  abrir(`<button class="x" value="x">×</button><h2>${id?"Cambiar nota":"Nueva nota de agenda"}</h2>
+    <label>Qué tengo que hacer</label><input id="agt" value="${esc(n.texto)}" placeholder="Por ejemplo: médico, llamar al gestor…" required>
+    <div class="ag-2"><div><label>Qué día</label><input id="agf" type="date" value="${n.fecha}" required></div>
+    <div><label>A qué hora <small class="suave">(si tiene hora)</small></label><input id="agho" type="time" value="${n.hora||""}"></div></div>
+    <p class="suave" style="margin:6px 0 0">Con hora, la app pita y saca un cartel a esa hora (si está abierta).</p>
+    <button class="btn ancho" value="ok">Guardar nota</button>
+    ${id?`<button type="button" class="btn claro ancho" style="margin-top:8px" onclick="AG.google('${n.id}')">🔔 Pasar al Calendario de Google</button><button class="btn rojo ancho" value="borrar" formnovalidate style="margin-top:8px">Borrar nota</button>`:""}`,
+   v=>{ if(v==="borrar"){ D.agenda=L.filter(x=>x.id!==id); D._agBorr=D._agBorr||{}; D._agBorr[id]=Date.now(); }
+        else { n.texto=val("agt").trim(); n.fecha=val("agf"); n.hora=val("agho")||""; n._t=Date.now(); if(!id){ n.id=uid(); n.hecha=false; L.push(n); } }
+        guardar(); pintar(); if(v!=="borrar"&&!id) AG.ofrecerGoogle(n); }); };
+AG.hecha=id=>{ const n=AG.lista().find(x=>x.id===id); if(n){ n.hecha=true; n.cuando=hoyISO(); n._t=Date.now(); guardar(); pintar(); } };
+/* toda la agenda (notas sin hacer) */
+AG.toda=()=>{ const h=hoyISO(), L=AG.lista().filter(n=>!n.hecha).sort(AG.orden);
+  abrir(`<button class="x" value="x">×</button><h2>📝 Agenda</h2><p class="suave" style="margin-top:0">Todas las notas sin hacer. Pulsa una para cambiarla.</p>
+    ${L.length?L.map(n=>`<div class="fila" style="cursor:pointer" onclick="AG.nota('${n.id}')"><span class="${n.fecha<h?"menos":""}">${n.hora?`<b>${n.hora}</b> · `:""}${esc(n.texto)}</span><b>${fmtF(n.fecha)}</b></div>`).join(""):`<div class="vacio">No hay notas pendientes.</div>`}
+    <button type="button" class="btn ancho" style="margin-top:12px" onclick="AG.nota()">+ Nueva nota</button>`,()=>{}); };
+/* PRÓXIMOS 7 DÍAS a pantalla completa */
+AG.pantalla=()=>{ AG.cerrarPantalla(); const h=hoyISO(); let html="";
+  for(let i=0;i<=7;i++){ const f=AG.dia(h,i), N=AG.lista().filter(n=>!n.hecha&&n.fecha===f).sort(AG.orden), P=AG.pagos(f,f);
+    const filas=N.map(n=>`<div class="ag-fi"><span class="ag-hora">${n.hora||"—"}</span><span class="ag-tx">📝 ${esc(n.texto)}</span><span class="ag-acc"><button type="button" class="btn claro" onclick="AG.cerrarPantalla();AG.nota('${n.id}')">✏️ Cambiar</button><button type="button" class="btn claro" onclick="AG.google('${n.id}')">🔔 A Google</button></span></div>`).join("")
+      +P.map(p=>`<div class="ag-fi"><span class="ag-hora">💶</span><span class="ag-tx">${esc(p.texto)}${p.importe?` · <b>${eur(p.importe)}</b>`:""}</span><span class="ag-acc"></span></div>`).join("");
+    html+=`<div class="ag-dia ${i===0?"hoy":""}"><h3>${i===0?"Hoy · ":i===1?"Mañana · ":""}${AG.nomDia(f)}</h3>${filas||`<div class="ag-nada">Nada</div>`}</div>`; }
+  const permiso=("Notification" in window)&&Notification.permission!=="granted";
+  const d=document.createElement("div"); d.id="ag-pant"; d.innerHTML=`<div class="ag-cab"><h2>📅 Próximos 7 días</h2><button type="button" class="btn ag-cerrar" onclick="AG.cerrarPantalla()">✕ Cerrar</button></div>
+   <div class="ag-cuerpo">${html}</div>
+   <div class="ag-pie"><button type="button" class="btn" onclick="AG.cerrarPantalla();AG.nota()">+ Nueva nota</button> <button type="button" class="btn claro" onclick="AG.probar()">🔊 Probar el pitido</button>${permiso?` <button type="button" class="btn claro" onclick="AG.permiso()">🔔 Activar avisos</button>`:""}</div>`;
+  document.body.appendChild(d); };
+AG.cerrarPantalla=()=>{ const d=document.getElementById("ag-pant"); if(d) d.remove(); };
+/* al Calendario de Google: se abre con la cita ya rellena; solo hay que pulsar «Guardar» */
+AG.google=id=>{ const n=AG.lista().find(x=>x.id===id); if(!n) return; const f=n.fecha.replace(/-/g,""); let dates;
+  if(n.hora){ const [hh,mm]=n.hora.split(":"), fin=new Date(n.fecha+"T"+n.hora+":00"); fin.setHours(fin.getHours()+1);
+    const p=x=>String(x).padStart(2,"0"), f2=fin.getFullYear()+p(fin.getMonth()+1)+p(fin.getDate())+"T"+p(fin.getHours())+p(fin.getMinutes())+"00"; dates=f+"T"+hh+mm+"00/"+f2; }
+  else dates=f+"/"+AG.dia(n.fecha,1).replace(/-/g,"");
+  window.open("https://calendar.google.com/calendar/render?action=TEMPLATE&text="+encodeURIComponent(n.texto)+"&dates="+dates+"&ctz=Europe/Madrid&details="+encodeURIComponent("Apuntado en mi agenda de cuentas"),"_blank"); };
+AG.ofrecerGoogle=n=>{ setTimeout(()=>{ abrir(`<button class="x" value="x">×</button><h2>✅ Nota guardada</h2><p>${n.hora?`<b>${fmtF(n.fecha)} a las ${n.hora}</b>`:`<b>${fmtF(n.fecha)}</b>`} · ${esc(n.texto)}</p>
+    <p class="suave">Si quieres que el MÓVIL te avise aunque la app esté cerrada, pásala al Calendario de Google: se abre con la cita rellena y solo pulsas «Guardar».</p>
+    <button type="button" class="btn ancho" onclick="AG.google('${n.id}')">🔔 Pasar al Calendario de Google</button>`,()=>{}); },50); };
+/* AVISOS: a la hora de una nota, pitido + cartel grande (y aviso del ordenador si se permitió) */
+AG.pitido=()=>{ try{ const C=AG.ctx||(AG.ctx=new (window.AudioContext||window.webkitAudioContext)()); if(C.state==="suspended") C.resume();
+  [0,0.45,0.9].forEach(t=>{ const o=C.createOscillator(), g=C.createGain(); o.type="sine"; o.frequency.value=880; g.gain.setValueAtTime(0.0001,C.currentTime+t); g.gain.exponentialRampToValueAtTime(0.35,C.currentTime+t+0.02); g.gain.exponentialRampToValueAtTime(0.0001,C.currentTime+t+0.35); o.connect(g); g.connect(C.destination); o.start(C.currentTime+t); o.stop(C.currentTime+t+0.4); }); }catch(e){}
+  try{ navigator.vibrate&&navigator.vibrate([300,150,300,150,300]); }catch(e){} };
+AG.probar=()=>AG.pitido();
+AG.permiso=()=>{ try{ Notification.requestPermission().then(()=>{ AG.cerrarPantalla(); AG.pantalla(); }); }catch(e){} };
+AG.vistos=()=>{ try{ return JSON.parse(localStorage.getItem("agVistos")||"{}"); }catch(e){ return {}; } };
+AG.cartel=n=>{ if(document.getElementById("ag-cartel")) return; const d=document.createElement("div"); d.id="ag-cartel";
+  d.innerHTML=`<div class="ag-cj"><div class="ag-ico">⏰</div><div class="ag-ch">${n.hora}</div><div class="ag-ct">${esc(n.texto)}</div>
+   <button type="button" class="btn ag-visto" onclick="AG.visto('${n.id}')">Visto</button><button type="button" class="btn claro ag-visto" onclick="AG.visto('${n.id}',1)">✓ Ya está hecho</button></div>`;
+  document.body.appendChild(d); AG.pitido(); AG.rep=setInterval(AG.pitido,20000);
+  try{ if(("Notification" in window)&&Notification.permission==="granted") new Notification("⏰ "+n.hora+" · "+n.texto,{body:"Agenda",requireInteraction:true}); }catch(e){} };
+AG.visto=(id,hecha)=>{ clearInterval(AG.rep); const d=document.getElementById("ag-cartel"); if(d) d.remove(); if(hecha) AG.hecha(id); };
+AG.mirar=()=>{ try{ if(typeof D==="undefined"||!D) return; const ahora=new Date(), h=hoyISO(), hm=String(ahora.getHours()).padStart(2,"0")+":"+String(ahora.getMinutes()).padStart(2,"0"), V2=AG.vistos();
+  const n=AG.lista().find(x=>!x.hecha&&x.fecha===h&&x.hora&&x.hora<=hm&&!V2[x.id+"|"+x.fecha+"|"+x.hora]);
+  if(n){ V2[n.id+"|"+n.fecha+"|"+n.hora]=1; localStorage.setItem("agVistos",JSON.stringify(V2)); AG.cartel(n); } }catch(e){} };
+setInterval(AG.mirar,20000); setTimeout(AG.mirar,3000);
+/* al primer toque en la página se despierta el sonido (los navegadores lo exigen) */
+document.addEventListener("pointerdown",()=>{ try{ if(!AG.ctx){ AG.ctx=new (window.AudioContext||window.webkitAudioContext)(); } if(AG.ctx.state==="suspended") AG.ctx.resume(); }catch(e){} },{once:true});
+(function(){ const st=document.createElement("style"); st.textContent=`
+.ag-l{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--linea,#e5e7eb);font-size:17px}.ag-l.tarde span:first-child{color:#b91c1c}
+.ag-h{display:inline-block;min-width:52px;color:var(--acento,#2563eb)}.ag-b{display:flex;gap:6px;flex-shrink:0}.ag-mini{padding:6px 12px!important;font-size:15px!important}
+.ag-bots{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.ag-7{padding:7px 14px!important;font-size:15px!important;font-weight:800;color:#fff!important;border:0}.ag-7.rojo{background:#dc2626!important}.ag-7.verde{background:#16a34a!important}
+.ag-2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#ag-pant{position:fixed;inset:0;z-index:9999;background:#fff;color:#111;display:flex;flex-direction:column;font-size:19px}
+#ag-pant .ag-cab{display:flex;justify-content:space-between;align-items:center;padding:16px 24px;border-bottom:2px solid #e5e7eb}#ag-pant h2{margin:0;font-size:28px}
+#ag-pant .ag-cerrar{font-size:19px;padding:10px 22px}#ag-pant .ag-cuerpo{flex:1;overflow-y:auto;padding:10px 24px;display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:14px;align-content:start}
+#ag-pant .ag-dia{border:2px solid #e5e7eb;border-radius:12px;padding:12px 16px}#ag-pant .ag-dia.hoy{border-color:#2563eb;background:#eff6ff}#ag-pant h3{margin:0 0 8px;font-size:21px}
+#ag-pant .ag-fi{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid #f1f5f9;flex-wrap:wrap}#ag-pant .ag-hora{font-weight:800;min-width:58px;color:#2563eb}#ag-pant .ag-tx{flex:1;min-width:150px}
+#ag-pant .ag-acc{display:flex;gap:6px}#ag-pant .ag-acc .btn{font-size:14px;padding:5px 10px}#ag-pant .ag-nada{color:#9ca3af;font-style:italic}#ag-pant .ag-pie{padding:12px 24px;border-top:2px solid #e5e7eb;display:flex;gap:10px;flex-wrap:wrap}
+#ag-cartel{position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center}
+#ag-cartel .ag-cj{background:#fff;color:#111;border:6px solid #dc2626;border-radius:18px;padding:28px 34px;max-width:560px;width:90%;text-align:center}
+#ag-cartel .ag-ico{font-size:60px}#ag-cartel .ag-ch{font-size:40px;font-weight:900;color:#dc2626}#ag-cartel .ag-ct{font-size:28px;font-weight:700;margin:10px 0 20px}#ag-cartel .ag-visto{font-size:21px;padding:12px 26px;margin:6px}
+@media (max-width:700px){#ag-pant .ag-cuerpo{grid-template-columns:1fr;padding:10px 12px}#ag-pant{font-size:18px}.ag-l{font-size:16px}}`; document.head.appendChild(st); })();
+
 /* ---------- PANEL FRONTAL DE SALDOS (diseño de José, 11-12) ---------- */
 let abiertosS={};
 function repartidos(){ const out=[], mover=new Map();   // José 11-12: cada cuota de un plazo cuenta en su mes (1ª, 2ª, 3ª…), pague el día que pague
@@ -613,7 +710,7 @@ function fijosAnioS(a){ const fj=fijosAnio(a), pr=fj.reduce((s,x)=>s+x.prev,0), 
     <tr class="sp-tot"><td>Total</td><td></td><td>${eur(pr)}</td><td>pagado ${eur(pg)} · falta ${eur(falta)}</td><td class="${clsS(d)}">${sgn(d)}</td></tr></table></div>`; }
 
 function saldos(){ migrarS(); migrarCasaS(); const ym=mesSel, a=ym.slice(0,4);
-  V.innerHTML = avisoCopia() + barraVista() + franjaS(ym) + `<div class="sp-rej">${avisoMesS(ym)}${furgoHtml()}${plazosHtml()}</div>`; }
+  V.innerHTML = avisoCopia() + barraVista() + franjaS(ym) + `<div class="sp-rej">${hoyCasaS()}${avisoMesS(ym)}${furgoHtml()}${plazosHtml()}</div>`; }
 
 function cargoTarjeta(){ const debe=Math.max(0,Math.round(-saldoCuenta("tarjeta")*100)/100);
   abrir(`<button class="x" value="x">×</button><h2>💳 Cargo de la tarjeta</h2><p class="suave">Lo que el banco ha cobrado de la tarjeta. Ya viene escrito lo que se debe; si el banco cobró otra cifra, cámbiala.</p>
@@ -897,7 +994,7 @@ function totalesS(ym,a){ const hm=mesDe(hoyISO()), tm=tocMesS(ym), gm=tm.gD+tm.g
   return `<div class="rej kpis kp4 tot-dash">${caja(`${(m0=>m0[0].toUpperCase()+m0.slice(1))(nombreMes(ym).split(" ")[0])} <span class="sp-fecha">(${ym<hm?"mes entero":"a "+fV})</span>`,tm.toc,gm,"🗓️","var(--acento2)")}${caja(`Año ${a} <span class="sp-fecha">(a ${a<hm.slice(0,4)?"31-12-"+a:fV})</span>`,ta,ga,"📅","var(--acento2)")}</div>`; }
 (()=>{ const st=document.createElement('style'); st.textContent='.tot-dash{grid-template-columns:repeat(2,minmax(0,1fr))!important;margin-bottom:18px}@media(max-width:900px){.tot-dash{grid-template-columns:1fr!important}}.tot-dash .et{text-transform:none}'; document.head.appendChild(st); })();
 /* José 12-12: aviso de los pagos que vienen este mes: cargo anterior y día aproximado de llegada */
-function avisoMesS(ym){ const a=ym.slice(0,4), nm=+ym.slice(5,7), hoy=hoyISO(), PER=D.periodo||{"Agua":2,"Escalera":3};
+function pagosMesS(ym){ const a=ym.slice(0,4), nm=+ym.slice(5,7), hoy=hoyISO(), PER=D.periodo||{"Agua":2,"Escalera":3};
   const R=D.movs.filter(m=>m.tipo==="gasto"&&cuenta_(m)), lista=c=>R.filter(m=>m.categoria===c&&mesDe(m.fecha)<=ym).sort((x,y)=>x.fecha<y.fecha?-1:1), F=[];
   D.categorias.gasto.forEach(c=>{ if(!esFijoS(c)||(!esAnualS(c)&&!((+PER[c]||1)>1))) return;   /* solo los no mensuales y los anuales */ const L=lista(c), aqui=L.filter(m=>mesDe(m.fecha)===ym), antes=L.filter(m=>mesDe(m.fecha)<ym), ul=antes[antes.length-1];
     let viene=false;
@@ -905,6 +1002,8 @@ function avisoMesS(ym){ const a=ym.slice(0,4), nm=+ym.slice(5,7), hoy=hoyISO(), 
     else { const n=+PER[c]||1; viene=aqui.length>0||(ul&&sumaMes(mesDe(ul.fecha),n)<=ym); }
     if(!viene) return; const dia=ul?+ul.fecha.slice(8,10):aqui.length?+aqui[0].fecha.slice(8,10):0, pag=aqui.length?aqui.reduce((s,m)=>s+m.importe,0):null;
     F.push({c,dia,ul,pag,fp:aqui.length?aqui[aqui.length-1].fecha:null}); });
+  return F; }
+function avisoMesS(ym){ const hoy=hoyISO(), F=pagosMesS(ym);
   if(!F.length) return ""; F.sort((x,y)=>(x.pag!==null)-(y.pag!==null)||x.dia-y.dia);
   const dHoy=ym===mesDe(hoy)?+hoy.slice(8,10):ym<mesDe(hoy)?99:0; let pend=0, npend=0;
   const filas=F.map(f=>{ const est=f.pag!==null?`<span class="mas">✅ llegó el ${fF(f.fp)} · <b>${eur(f.pag)}</b></span>`:(f.dia&&f.dia<dHoy?`<span class="menos"><b>⚠️ aún no ha llegado</b></span>`:`<span class="menos"><b>⏳ pendiente</b></span>`);
@@ -975,6 +1074,7 @@ function sencilloViajeS(){
     <div class="vj-f"><span class="${dif<0?"menos":"mas"}">${Math.abs(dif)<0.005?"Justo lo previsto":dif<0?"Nos hemos pasado":"Nos sobra"}</span><b class="${dif<0?"menos":"mas"}">${eur(Math.abs(dif))}<span class="pct-abajo">${dif<0?"+":"−"}${pc} %</span></b></div>
     <div class="vj-pie">Presupuesto del mes: ${eur(t.O)} (sin recibos ni anuales)</div></div>
   
+  <div class="tarjeta vj-c"><div class="vj-t ag-vjt">📅 Agenda ${AG.botones(true)}</div>${AG.hoyNotas().map(n=>AG.linea(n,true)).join("")||`<div class="suave">Nada para hoy.</div>`}</div>
   <div class="tarjeta vj-c"><div class="vj-t">Últimos apuntes</div><div class="vj-l">${ult.map(x=>`<div onclick="editar('${x.id}')"><span>${esc(x.categoria)}${x.concepto&&x.concepto!==x.categoria?" · "+esc(x.concepto):""}<small>${fmtF(x.fecha)} · ${esc(((D.cuentas.find(c=>c.id===x.cuenta)||{}).nombre||"").replace(/^\S+\s/,""))}</small></span><b class="${x.tipo==="ingreso"?"mas":""}">${x.tipo==="ingreso"?"+":"−"}${eur(x.importe)}</b></div>`).join("")||`<div class="vacio">Aún no hay nada apuntado.</div>`}</div></div>
   <button class="btn claro btnver" onclick="verTodo=true;pintar()">📊 Ver gráficas y todo</button></div>`;
 }
@@ -987,6 +1087,16 @@ sencillo=sencilloViajeS;
 .vj-l{max-height:215px;overflow-y:auto}.vj-l>div{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--linea,#eef1ef);cursor:pointer}.vj-l small{display:block;font-size:12px;opacity:.65}.vj .btnver{margin:4px 0 10px}`; document.head.appendChild(st); })();
 (function(){ const st=document.createElement('style'); st.textContent='.pct-abajo{display:block;font-size:.85em;margin-top:2px;text-align:right}.pct-abajo.izq{text-align:left;font-size:1em}.pct-abajo .sp-pct{margin:0}'; document.head.appendChild(st); })();
 
+/* José 13-12: AGENDA en la app de casa: caja «Hoy» arriba del panel, próximos 7 días, horas, pitido y Calendario de Google */
+function hoyCasaS(){ const h=hoyISO(), N=AG.hoyNotas(), P=AG.pagos(h,h);
+  return `<div class="tarjeta" style="grid-column:1/-1"><div class="ag-cabc"><h2 style="margin:0">📅 Hoy · ${fmtF(h)}</h2>${AG.botones()}</div>
+  ${N.map(n=>AG.linea(n)).join("")}${P.map(p=>`<div class="ag-l"><span>💶 ${esc(p.texto)}${p.importe?` · <b>${eur(p.importe)}</b>`:""}</span></div>`).join("")}${N.length||P.length?"":`<div class="suave" style="padding:6px 0">Nada pendiente para hoy.</div>`}</div>`; }
+/* los pagos que no llegan cada mes, el día que más o menos llegan */
+function AG_extra(d1,d2){ const out=[], vistos={}; for(let f=d1; f<=d2; f=AG.dia(f,1)){ const ym=f.slice(0,7); if(vistos[ym]) continue; vistos[ym]=1;
+    pagosMesS(ym).forEach(x=>{ if(x.pag!==null||!x.dia) return; const ult=new Date(+ym.slice(0,4),+ym.slice(5,7),0).getDate(), fe=ym+"-"+String(Math.min(x.dia,ult)).padStart(2,"0");
+      if(fe>=d1&&fe<=d2) out.push({fecha:fe,texto:x.c+" (llega más o menos ese día)",importe:x.ul?x.ul.importe:null}); }); }
+  return out; }
+(function(){ const st=document.createElement("style"); st.textContent=".ag-cabc{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}.ag-vjt{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;opacity:1!important}.ag-vjt .ag-bots{text-transform:none;letter-spacing:0}"; document.head.appendChild(st); })();
 /* ---------- APORTACIONES ---------- */
 function aportesHtml(ym){ const L=(D.aportes||[]);
   return L.map(a=>{ const pu=D.movs.filter(m=>m.persona===a.persona&&(m.tipo==="ingreso"||m.categoria==="A cuenta de "+a.persona)&&mesDe(m.fecha)===ym).reduce((s,m)=>s+(m.tipo==="ingreso"?m.importe:-m.importe),0), falta=Math.round((a.mensual-pu)*100)/100, pc=a.mensual?Math.min(100,pu/a.mensual*100):0;
@@ -1254,7 +1364,7 @@ const ARCH=CLAVE+".json", K_ON=CLAVE+"-drive", K_ULT=CLAVE+"-drive-ult";
 let token=null, caduca=0, fileId=null, ocupado=false, foto=null, subirT=null;
 const ahora=()=>Date.now();
 const MOVIL=!!window.__forzarMovil||matchMedia("(pointer:coarse)").matches&&!matchMedia("(pointer:fine)").matches;
-const cfgH=d=>{ const c=Object.assign({},d); ["movs","_borr","_mod","_modCfg","ultimaCopia"].forEach(k=>delete c[k]); return JSON.stringify(c); };
+const cfgH=d=>{ const c=Object.assign({},d); ["movs","_borr","_mod","_modCfg","ultimaCopia","agenda","_agBorr"].forEach(k=>delete c[k]); return JSON.stringify(c); };
 let cfgFoto=null;
 const huella=m=>{ const c=Object.assign({},m); delete c._t; return JSON.stringify(c); };
 function fotoDe(d){ const f={}; (d.movs||[]).forEach(m=>{ f[m.id]=huella(m); }); return f; }
@@ -1275,6 +1385,10 @@ function juntar(a,b){ if(!b) return a; if(!a) return b;
   const r=JSON.parse(JSON.stringify(nuevo)), mv={};
   (viejo.movs||[]).concat(nuevo.movs||[]).forEach(m=>{ const y=mv[m.id]; if(!y||(+m._t||+m.creado||0)>=(+y._t||+y.creado||0)) mv[m.id]=m; });
   r.movs=Object.values(mv).filter(m=>{ const t=borr[m.id]; return !t||(+m._t||0)>t; });
+  /* agenda (13-12): nota a nota, gana la última cambiada; lo borrado no vuelve */
+  const ab=Object.assign({},b._agBorr||{}); Object.keys(a._agBorr||{}).forEach(k=>{ ab[k]=Math.max(+ab[k]||0,+a._agBorr[k]||0); });
+  const ag={}; (viejo.agenda||[]).concat(nuevo.agenda||[]).forEach(n=>{ const y=ag[n.id]; if(!y||(+n._t||0)>=(+y._t||0)) ag[n.id]=n; });
+  r.agenda=Object.values(ag).filter(n=>{ const t=ab[n.id]; return !t||(+n._t||0)>t; }); r._agBorr=ab;
   r._borr=borr; r._mod=Math.max(+a._mod||0,+b._mod||0); r._modCfg=Math.max(+a._modCfg||0,+b._modCfg||0); return r; }
 /* 1.ª vez en este aparato: si en Drive ya hay datos, se toman ENTEROS (los del ordenador)
    y solo se añaden los apuntes que este aparato hizo DESPUÉS del último de Drive. El móvil no puede ser el primero. */
