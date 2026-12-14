@@ -1148,15 +1148,21 @@ AG.pitido=()=>{ try{ const C=AG.ctx||(AG.ctx=new (window.AudioContext||window.we
 AG.probar=()=>AG.pitido();
 AG.permiso=()=>{ try{ Notification.requestPermission().then(()=>{ AG.cerrarPantalla(); AG.pantalla(); }); }catch(e){} };
 AG.vistos=()=>{ try{ return JSON.parse(localStorage.getItem("agVistos")||"{}"); }catch(e){ return {}; } };
-AG.cartel=n=>{ if(document.getElementById("ag-cartel")) return; const d=document.createElement("div"); d.id="ag-cartel";
-  d.innerHTML=`<div class="ag-cj"><div class="ag-ico">⏰</div><div class="ag-ch">${n.hora}</div><div class="ag-ct">${esc(n.texto)}</div>
+AG.cartel=(n,et)=>{ if(document.getElementById("ag-cartel")) return; const d=document.createElement("div"); d.id="ag-cartel";
+  d.innerHTML=`<div class="ag-cj"><div class="ag-ico">⏰</div><div class="ag-ct" style="font-weight:700">${et||""}</div><div class="ag-ch">${n.hora}</div><div class="ag-ct">${esc(n.texto)}</div>
    <button type="button" class="btn ag-visto" onclick="AG.visto('${n.id}')">Visto</button><button type="button" class="btn claro ag-visto" onclick="AG.visto('${n.id}',1)">✓ Ya está hecho</button></div>`;
   document.body.appendChild(d); AG.pitido(); AG.rep=setInterval(AG.pitido,20000);
-  try{ if(("Notification" in window)&&Notification.permission==="granted") new Notification("⏰ "+n.hora+" · "+n.texto,{body:"Agenda",requireInteraction:true}); }catch(e){} };
+  try{ if(("Notification" in window)&&Notification.permission==="granted") new Notification("⏰ "+(et?et+" · ":"")+n.hora+" · "+n.texto,{body:"Agenda",requireInteraction:true}); }catch(e){} };
 AG.visto=(id,hecha)=>{ clearInterval(AG.rep); const d=document.getElementById("ag-cartel"); if(d) d.remove(); if(hecha) AG.hecha(id); };
-AG.mirar=()=>{ try{ if(typeof D==="undefined"||!D) return; const ahora=new Date(), h=hoyISO(), hm=String(ahora.getHours()).padStart(2,"0")+":"+String(ahora.getMinutes()).padStart(2,"0"), V2=AG.vistos();
-  const n=AG.lista().find(x=>!x.hecha&&x.fecha===h&&x.hora&&x.hora<=hm&&!V2[x.id+"|"+x.fecha+"|"+x.hora]);
-  if(n){ V2[n.id+"|"+n.fecha+"|"+n.hora]=1; localStorage.setItem("agVistos",JSON.stringify(V2)); AG.cartel(n); } }catch(e){} };
+AG.mirar=()=>{ try{ if(typeof D==="undefined"||!D) return; const ahora=new Date(), V2=AG.vistos();
+  /* José 14-12: dos avisos, 1 hora antes y 10 minutos antes */
+  for(const x of AG.lista()){ if(x.hecha||!x.fecha||!x.hora) continue;
+    const [Y,M,Dd]=x.fecha.split("-").map(Number), [hh,mm]=x.hora.split(":").map(Number);
+    const falta=(new Date(Y,M-1,Dd,hh,mm)-ahora)/60000; if(falta<-5||falta>60) continue;
+    const k=x.id+"|"+x.fecha+"|"+x.hora+"|"; let et=null;
+    if(falta<=10){ if(!V2[k+"10"]){ et=falta<=0?"Es la hora":"Dentro de "+Math.max(1,Math.round(falta))+" minutos"; V2[k+"10"]=1; V2[k+"60"]=1; } }
+    else if(!V2[k+"60"]){ et="Dentro de "+(falta>55?"1 hora":Math.round(falta)+" minutos"); V2[k+"60"]=1; }
+    if(et){ localStorage.setItem("agVistos",JSON.stringify(V2)); AG.cartel(x,et); return; } } }catch(e){} };
 setInterval(AG.mirar,20000); setTimeout(AG.mirar,3000);
 /* al primer toque en la página se despierta el sonido (los navegadores lo exigen) */
 document.addEventListener("pointerdown",()=>{ try{ if(!AG.ctx){ AG.ctx=new (window.AudioContext||window.webkitAudioContext)(); } if(AG.ctx.state==="suspended") AG.ctx.resume(); }catch(e){} },{once:true});
