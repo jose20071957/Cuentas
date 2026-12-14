@@ -846,7 +846,7 @@ function ordenB3(t){ const b=GRUPOS_B1[t].map(([g])=>g); if(t!=="gasto") return 
 function desgloseB3(arr,t){ const o={}; arr.filter(x=>x.tipo===t&&cuenta_(x)).forEach(x=>{ const g=gB3(t,x.categoria); o[g]=(o[g]||0)+x.importe; });
   return ordenB3(t).filter(g=>o[g]||(t==="gasto"&&SIEMPRE_B3.includes(g))).map(g=>{ const esG=(t==="gasto"&&g.includes("Mis gastos")), abre=(t==="ingreso"&&(g.includes("Fijas")||g.includes("Devoluciones")))||(t==="gasto"&&g.includes("Hogar"))||esG; if(!abre) return `<div class="b3-f"><span>${g}</span><b>${eur(o[g]||0)}</b></div>`;
     if(esG){ const k="gastos", ab=!!abiertoB3[k], s={}; arr.filter(x=>x.tipo===t&&cuenta_(x)&&gB3(t,x.categoria)===g).forEach(x=>{ const n=subGrupoB3(x.categoria); s[n]=(s[n]||0)+x.importe; });
-      return `<div class="b3-f b3-abre" onclick="togB3('gastos')" title="Pulsa para ver el reparto"><span>${ab?"▾":"▸"} ${g}</span><b>${eur(o[g])}</b></div>`+(ab?`<div class="b3-det">${SUB_B3.map(([n])=>n).concat(["❔ Sin grupo"]).filter(n=>s[n]||n.includes("Informática")).map(n=>{ const L=arr.filter(x=>x.tipo===t&&cuenta_(x)&&gB3(t,x.categoria)===g&&subGrupoB3(x.categoria)===n).sort((p,q)=>p.fecha<q.fecha?-1:1); if(!L.length) return `<div class="b3-f"><span>${n}</span><b>${eur(s[n]||0)}</b></div>`; const k2="sub:"+n, a2=!!abiertoB3[k2]; return `<div class="b3-f b3-abre" onclick="togB3('${k2.replace(/'/g,"")}')" title="Pulsa para ver los apuntes"><span>${a2?"▾":"▸"} ${n}</span><b>${eur(s[n])}</b></div>`+(a2?catsB3(n,L):""); }).join("")}</div>`:""); }
+      return `<div class="b3-f b3-abre" onclick="togB3('gastos')" title="Pulsa para ver el reparto"><span>${ab?"▾":"▸"} ${g}</span><b>${eur(o[g])}</b></div>`+(ab?`<div class="b3-det">${SUB_B3.map(([n])=>n).concat(["❔ Sin grupo"]).filter(n=>s[n]||n.includes("Recibos")).map(n=>{ const L=arr.filter(x=>x.tipo===t&&cuenta_(x)&&gB3(t,x.categoria)===g&&subGrupoB3(x.categoria)===n).sort((p,q)=>p.fecha<q.fecha?-1:1); if(!L.length) return `<div class="b3-f"><span>${n}</span><b>${eur(s[n]||0)}</b></div>`; const k2="sub:"+n, a2=!!abiertoB3[k2]; return `<div class="b3-f b3-abre" onclick="togB3('${k2.replace(/'/g,"")}')" title="Pulsa para ver los apuntes"><span>${a2?"▾":"▸"} ${n}</span><b>${eur(s[n])}</b></div>`+(a2?catsB3(n,L):""); }).join("")}</div>`:""); }
     const kk=g.includes("Hogar")?"hogar":g.includes("Devoluciones")?"devol":"fijas", ab=!!abiertoB3[kk], L=arr.filter(x=>x.tipo===t&&cuenta_(x)&&gB3(t,x.categoria)===g).sort((p,q)=>p.fecha<q.fecha?-1:1);
     return `<div class="b3-f b3-abre" onclick="togB3('${kk}')" title="Pulsa para ver los apuntes"><span>${ab?"▾":"▸"} ${g}</span><b>${eur(o[g])}</b></div>`+(ab?`<div class="b3-det">${L.map(x=>`<div class="b3-f"><span>${esc(cortoB3(kk,x))}</span><b>${eur(x.importe)}</b></div>`).join("")}</div>`:""); }).join(""); }
 /* José 13-12: en lo abierto, solo «Jessi diciembre», sin fecha ni nombres largos */
@@ -1030,6 +1030,23 @@ cajaInmB3=function(ym){ const ab=!!abiertoB3["caja:inm"];
     return `<div style="margin:4px 0"><span class="b3-abre" style="padding:2px 6px;display:inline-block" onclick="togB3('${k}')">${o?"▾":"▸"} ${esc(i.nombre)}${p?" ("+esc(p)+")":""}: ${d>0.004?`<b class="menos">me debe ${eur(d)}</b>`:`<b class="mas">al día ✅</b>`}</span>${o?detDebeB3(i):""}</div>`; }).join("");
   return `<div class="tarjeta"><div class="tcab" style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px"><div><h2>Mis inmuebles y lo que me deben</h2><div class="sub" style="font-size:15px">${filas}</div></div>
     <button class="btn" onclick="togB3('caja:inm')" style="white-space:nowrap">${ab?"▴ cerrar":"▾ abrir"}</button></div>${ab?inmueblesHtml(ym):""}</div>`; };
+/* José 14-12: «Mis gastos» sin mezclar churras con merinas — cada cosa en su grupo */
+(function(){ const mg=GRUPOS_B1.gasto.find(([g])=>g.includes("Mis gastos")); if(mg) ["Pesca","Otros (sin detalle)","Gastos de Jose"].forEach(c=>{ if(!mg[1].includes(c)) mg[1].push(c); });
+  SUB_B3.splice(0,SUB_B3.length,
+    ["🍺 Bares y ocio",["Bares y ocio"]],
+    ["🛒 Súper",["Súper y bebida"]],
+    ["🚐 Furgoneta, garaje y taxis",["Garaje y furgoneta","Taxis"]],
+    ["🧍 Personal",["Ropa","Salud","Peluquería","Libros","Música (ensayo)","Pesca"]],
+    ["📄 Recibos y suscripciones",["Teléfono de Jose","Suscripciones e informática","Impuestos"]],
+    ["❔ Sin detalle",["Otros (sin detalle)"]],
+    ["📦 Otros",["Otros","Gastos de Jose"]]); })();
+/* José 14-12: tres apuntes mal puestos (comunidades, notario del testamento, Bizum de Alex que volvió) */
+function arreglo1412(){ if(!D||!D.movs||D._fix1412) return; let n=0; const M=id=>D.movs.find(m=>m.id===id);
+  [["b26-ibercaja-7","Velázquez (bajo)","Comunidad","Velázquez"],["b26-ibercaja-11","Velázquez (bajo)","Comunidad","Velázquez"],["b26-ibercaja-8","Democracia (piso)","Comunidad","Democracia"]].forEach(([id,c,k,i])=>{ const m=M(id); if(m){ m.categoria=c; m.concepto=k; m.inmueble=i; n++; } });
+  const no=M("b26-tr-343"); if(no){ no.concepto="Notario (testamento)"; n++; }
+  ["b26-tr-531","b26-tr-532"].forEach(id=>{ const m=M(id); if(m){ m.categoria="Traspaso"; n++; } });
+  D._fix1412=1; if(n) guardar(); }
+const pintar_1412=pintar; pintar=function(){ try{ arreglo1412(); }catch(e){} return pintar_1412.apply(this,arguments); };
 /* ===== BLOQUE 4 (José 13-12): VISTA ANUAL al estilo de casa — mismas cuatro cajas que el mes, luego gráficas y la tabla ===== */
 function anualB4(){
   const a=anioSel, ms=[...Array(12)].map((_,i)=>a+"-"+String(i+1).padStart(2,"0")), hoy=hoyISO();
