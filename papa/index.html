@@ -251,7 +251,7 @@ const info = (tipo,c) => { const k=tipo+"|"+c, i=D.catInfo[k]||{}; const idx=(D.
 const saldoCuenta = id => { const c=D.cuentas.find(x=>x.id===id); return (c?+c.inicial:0) + D.movs.filter(m=>m.cuenta===id).reduce((s,m)=>s+(m.tipo==="ingreso"?m.importe:-m.importe),0) - enMetas(id); };
 const enMetas = id => (D.metas||[]).reduce((s,mt)=>s+(mt.aportes||[]).filter(a=>a.cuenta===id).reduce((t,a)=>t+a.imp,0),0);
 const saldoTotal = () => D.cuentas.reduce((s,c)=>s+saldoCuenta(c.id),0);
-const EXCL=["Traspaso","Inversión","Devolución"]; const cuenta_ = m=>!EXCL.includes(m.categoria) && !m.devuelve && !(m.tipo==="gasto" && typeof NG==="function" && NG()[m.categoria]);
+const EXCL=["Traspaso","Inversión","Devolución"]; const cuenta_ = m=>!EXCL.includes(m.categoria) && !m.devuelve && !(m.tipo==="gasto" && typeof NG==="function" && NG()[m.categoria]) && !/^(Préstamo a |Devuelve )/.test(m.categoria||"");
 const delMesTodo = ym => D.movs.filter(m=>mesDe(m.fecha)===ym);
 const delMes = ym => delMesTodo(ym).filter(cuenta_);
 const delAnio = a => D.movs.filter(m=>m.fecha.slice(0,4)===String(a)).filter(cuenta_);
