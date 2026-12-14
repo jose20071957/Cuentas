@@ -1010,6 +1010,26 @@ function catsB3(n,L){ const T={}; L.forEach(x=>{ T[x.categoria]=(T[x.categoria]|
   return `<div class="b3-det">${cs.map(c=>{ const M=L.filter(x=>x.categoria===c), k=("cat:"+n+":"+c).replace(/'/g,""), a=!!abiertoB3[k];
     return `<div class="b3-f b3-abre" onclick="togB3('${k}')" title="Pulsa para ver los apuntes"><span>${a?"▾":"▸"} ${esc(c)} <small class="suave">(${M.length})</small></span><b>${eur(T[c])}</b></div>`+(a?`<div class="b3-det">${M.map(lineaB3).join("")}</div>`:""); }).join("")}</div>`; }
 document.head.insertAdjacentHTML("beforeend",`<style>.b3-det:not(:has(.b3-det)){max-height:176px;overflow-y:auto;scrollbar-width:thin}</style>`);
+/* José 14-12: «me debe …» se DESPLIEGA con cada partida (Velázquez y Democracia): cada mensualidad sin cobrar y cada recibo adelantado sin devolver */
+function partidasDebeB3(i){ const out=[], p=personaInmB3(i), ym=mesDe(hoyISO());
+  if(p){ D.cuotas.filter(c=>c.persona===p).forEach(c=>{ const n=mesesEntre(c.desde,ym);
+      let pag=D.movs.filter(m=>m.tipo==="ingreso"&&m.persona===p&&m.categoria===c.categoria).reduce((s,m)=>s+m.importe,0);
+      for(let k=0;k<n;k++){ const mes=sumaMes(c.desde,k); let falta=c.importe; const q=Math.min(pag,falta); pag-=q; falta=Math.round((falta-q)*100)/100;
+        if(falta>0.004) out.push({t:(c.texto||c.categoria)+" · "+nombreMes(mes),f:mes+"-01",imp:c.importe,falta}); } }); }
+  const X=D.movs.filter(m=>m.inmueble===i.nombre), ad=X.filter(m=>m.tipo==="gasto"&&m.devuelve).sort((a,b)=>a.fecha<b.fecha?-1:1);
+  let dv=X.filter(m=>m.tipo==="ingreso"&&m.categoria==="Devolución").reduce((s,m)=>s+m.importe,0);
+  ad.forEach(a=>{ const q=Math.min(dv,a.importe); dv-=q; const falta=Math.round((a.importe-q)*100)/100; if(falta>0.004) out.push({t:(a.concepto||a.categoria),f:a.fecha,imp:a.importe,falta,rec:1}); });
+  return out; }
+function detDebeB3(i){ const L=partidasDebeB3(i), fm=f=>f.slice(8,10)+"/"+f.slice(5,7)+"/"+f.slice(0,4);
+  if(!L.length) return `<div class="b3-det"><div class="b3-f"><span class="suave">No te debe nada</span><b class="mas">al día ✅</b></div></div>`;
+  const tot=L.reduce((s,x)=>s+x.falta,0);
+  return `<div class="b3-det">${L.map(x=>`<div class="b3-f"><span>${x.rec?"🧾 ":"🏠 "}${esc(x.t)}${x.rec?` <span class="suave">· ${fm(x.f)}</span>`:""}</span><b class="menos">${eur(x.falta)}${x.falta<x.imp-0.004?` <span class="suave">(de ${eur(x.imp)})</span>`:""}</b></div>`).join("")}
+    <div class="b3-f b3-dtot"><span>Total que me debe</span><b class="menos">${eur(tot)}</b></div></div>`; }
+cajaInmB3=function(ym){ const ab=!!abiertoB3["caja:inm"];
+  const filas=D.inmuebles.map(i=>{ const p=personaInmB3(i), d=(p?cuotaB3(p).debe:0)+pendRecB3(i), k="debe:"+i.nombre, o=!!abiertoB3[k];
+    return `<div style="margin:4px 0"><span class="b3-abre" style="padding:2px 6px;display:inline-block" onclick="togB3('${q(k)}')">${o?"▾":"▸"} ${esc(i.nombre)}${p?" ("+esc(p)+")":""}: ${d>0.004?`<b class="menos">me debe ${eur(d)}</b>`:`<b class="mas">al día ✅</b>`}</span>${o?detDebeB3(i):""}</div>`; }).join("");
+  return `<div class="tarjeta"><div class="tcab" style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px"><div><h2>Mis inmuebles y lo que me deben</h2><div class="sub" style="font-size:15px">${filas}</div></div>
+    <button class="btn" onclick="togB3('caja:inm')" style="white-space:nowrap">${ab?"▴ cerrar":"▾ abrir"}</button></div>${ab?inmueblesHtml(ym):""}</div>`; };
 /* ===== BLOQUE 4 (José 13-12): VISTA ANUAL al estilo de casa — mismas cuatro cajas que el mes, luego gráficas y la tabla ===== */
 function anualB4(){
   const a=anioSel, ms=[...Array(12)].map((_,i)=>a+"-"+String(i+1).padStart(2,"0")), hoy=hoyISO();
