@@ -816,9 +816,7 @@ function panelB2(){
   const casa=D.movs.filter(m=>mesDe(m.fecha)===ym&&m.categoria==="Casa (lo que pongo)").reduce((s,m)=>s+(m.tipo==="gasto"?m.importe:-m.importe),0), CUOTA=1000;
   const P=patriTotalB2();
   V.innerHTML=barraVista()+`<div class="b2">
-  <div class="tarjeta b2-c"><div class="b2-sal">${C.map(c=>`<div><div class="b2-et">${esc(c.nombre)}</div><div class="b2-va ${saldoCuenta(c.id)<0?"menos":""}">${eur(saldoCuenta(c.id))}</div></div>`).join("")}
-    <div class="b2-total"><div class="b2-et">Dinero total</div><div class="b2-va azul">${eur(tot)}</div></div></div>
-    <div class="b2-pie">Saldos a ${fmtF(hoy)}</div></div>
+  ${saldosMesB2(C,tot,hoy)}
   <div class="tarjeta b2-c"><div class="b2-cab"><h2>📅 Hoy · ${fmtF(hoy)}</h2>${AG.botones()}</div>
     ${lineasHoy.length?lineasHoy.join(""):`<div class="suave" style="padding:6px 0">Nada pendiente para hoy.</div>`}</div>
   <div class="b2-dos">
@@ -837,6 +835,19 @@ function panelB2(){
 .b2-hoy{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 0;border-bottom:1px solid var(--linea)}.b2-hoy.tarde{color:var(--rojo,#c8263f)}.b2-hoy small{opacity:.8}
 .b2-dos{display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px}@media(max-width:1000px){.b2-dos{grid-template-columns:1fr}}.b2-dos .tarjeta{margin:0}.b2-tot{font-weight:800;border-top:2px solid currentColor;margin-top:4px}`; document.head.appendChild(st); })();
 
+/* José 14-12: el panel de saldos se puede ver a final de cada mes */
+let finSaldoB2=null;
+function saldoAB2(id,f){ const c=D.cuentas.find(x=>x.id===id); return (c?+c.inicial||0:0)+D.movs.filter(m=>m.cuenta===id&&m.fecha<=f).reduce((s,m)=>s+(m.tipo==="gasto"?-m.importe:m.importe),0); }
+function saldosMesB2(C,tot,hoy){
+  const f=finSaldoB2||hoy; let cs, total;
+  if(!finSaldoB2){ cs=C.map(c=>[c,saldoCuenta(c.id)]); total=tot; }
+  else { cs=D.cuentas.map(c=>[c,saldoAB2(c.id,f)]).filter(([c,s])=>!c.oculta||Math.abs(s)>0.005); total=cs.reduce((a,[,s])=>a+s,0); }
+  const primero=(D.movs.map(m=>m.fecha).sort()[0]||hoy).slice(0,7), opts=[`<option value="">Hoy (${fmtF(hoy)})</option>`];
+  let ym=mesDe(hoy); ym=sumaMes(ym,-1);
+  while(ym>=primero){ const [y,m]=ym.split("-").map(Number), fin=ym+"-"+String(new Date(y,m,0).getDate()).padStart(2,"0"); opts.push(`<option value="${fin}" ${finSaldoB2===fin?"selected":""}>Final de ${nombreMes(ym)}</option>`); ym=sumaMes(ym,-1); }
+  return `<div class="tarjeta b2-c"><div class="b2-sal">${cs.map(([c,s])=>`<div><div class="b2-et">${esc(c.nombre)}</div><div class="b2-va ${s<0?"menos":""}">${eur(s)}</div></div>`).join("")}
+    <div class="b2-total"><div class="b2-et">Dinero total</div><div class="b2-va azul">${eur(total)}</div></div></div>
+    <div class="b2-pie">Saldos a <select onchange="finSaldoB2=this.value||null;pintar()" style="font-size:15px;padding:4px 8px;border-radius:8px">${opts.join("")}</select></div></div>`; }
 /* ===== BLOQUE 3 (José 13-12): VISTA MENSUAL al estilo de casa — totales con su desglose, apuntes justo debajo, cajas justas ===== */
 function grupoDeB3(t,c){ const g=GRUPOS_B1[t].find(([n,cs])=>cs.includes(c)); return g?g[0]:"Otras"; }
 /* José 13-12: Hogar, Regalos y Cenas especiales suben al nivel de Casa */
