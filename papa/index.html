@@ -1026,8 +1026,8 @@ function detDebeB3(i){ const L=partidasDebeB3(i), fm=f=>f.slice(8,10)+"/"+f.slic
   return `<div class="b3-det">${L.map(x=>`<div class="b3-f"><span>${x.rec?"🧾 ":"🏠 "}${esc(x.t)}${x.rec?` <span class="suave">· ${fm(x.f)}</span>`:""}</span><b class="menos">${eur(x.falta)}${x.falta<x.imp-0.004?` <span class="suave">(de ${eur(x.imp)})</span>`:""}</b></div>`).join("")}
     <div class="b3-f b3-dtot"><span>Total que me debe</span><b class="menos">${eur(tot)}</b></div></div>`; }
 cajaInmB3=function(ym){ const ab=!!abiertoB3["caja:inm"];
-  const filas=D.inmuebles.map(i=>{ const p=personaInmB3(i), d=(p?cuotaB3(p).debe:0)+pendRecB3(i), k="debe:"+i.nombre, o=!!abiertoB3[k];
-    return `<div style="margin:4px 0"><span class="b3-abre" style="padding:2px 6px;display:inline-block" onclick="togB3('${q(k)}')">${o?"▾":"▸"} ${esc(i.nombre)}${p?" ("+esc(p)+")":""}: ${d>0.004?`<b class="menos">me debe ${eur(d)}</b>`:`<b class="mas">al día ✅</b>`}</span>${o?detDebeB3(i):""}</div>`; }).join("");
+  const filas=D.inmuebles.map((i,ix)=>{ const p=personaInmB3(i), d=(p?cuotaB3(p).debe:0)+pendRecB3(i), k="debe"+ix, o=!!abiertoB3[k];
+    return `<div style="margin:4px 0"><span class="b3-abre" style="padding:2px 6px;display:inline-block" onclick="togB3('${k}')">${o?"▾":"▸"} ${esc(i.nombre)}${p?" ("+esc(p)+")":""}: ${d>0.004?`<b class="menos">me debe ${eur(d)}</b>`:`<b class="mas">al día ✅</b>`}</span>${o?detDebeB3(i):""}</div>`; }).join("");
   return `<div class="tarjeta"><div class="tcab" style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px"><div><h2>Mis inmuebles y lo que me deben</h2><div class="sub" style="font-size:15px">${filas}</div></div>
     <button class="btn" onclick="togB3('caja:inm')" style="white-space:nowrap">${ab?"▴ cerrar":"▾ abrir"}</button></div>${ab?inmueblesHtml(ym):""}</div>`; };
 /* ===== BLOQUE 4 (José 13-12): VISTA ANUAL al estilo de casa — mismas cuatro cajas que el mes, luego gráficas y la tabla ===== */
