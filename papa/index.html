@@ -845,6 +845,7 @@ function saldosMesB2(C,tot,hoy){
   const primero=(D.movs.map(m=>m.fecha).sort()[0]||hoy).slice(0,7), opts=[`<option value="">Hoy (${fmtF(hoy)})</option>`];
   let ym=mesDe(hoy); ym=sumaMes(ym,-1);
   while(ym>=primero){ const [y,m]=ym.split("-").map(Number), fin=ym+"-"+String(new Date(y,m,0).getDate()).padStart(2,"0"); opts.push(`<option value="${fin}" ${finSaldoB2===fin?"selected":""}>Final de ${nombreMes(ym)}</option>`); ym=sumaMes(ym,-1); }
+  { const y0=primero.slice(0,4), ini=(+y0-1)+"-12-31"; opts.push(`<option value="${ini}" ${finSaldoB2===ini?"selected":""}>Inicio de ${y0} (1 de enero)</option>`); }
   return `<div class="tarjeta b2-c"><div class="b2-sal">${cs.map(([c,s])=>`<div><div class="b2-et">${esc(c.nombre)}</div><div class="b2-va ${s<0?"menos":""}">${eur(s)}</div>${c.cierre?`<div class="suave" style="font-size:12px">cerrada el ${fmtF(c.cierre)}</div>`:""}</div>`).join("")}
     <div class="b2-mesbox">${cerradasB2()}</div>
     <div class="b2-total"><div class="b2-et">Dinero total</div><div class="b2-va azul">${eur(total)}</div></div></div>
@@ -857,6 +858,13 @@ const pintar_cierres=pintar; pintar=function(){ try{ cierres1412(); }catch(e){} 
 /* José 14-12: selector y cerradas junto a Metálico, una debajo de otra y remarcadas */
 (function(){ const s=document.createElement('style'); s.textContent='.b2-mesbox{align-self:flex-start;min-width:230px}.b2-messel{font-size:17px;font-weight:700;padding:7px 10px;border-radius:10px;border:2px solid #4f46e5;color:#4f46e5;background:#eef2ff;cursor:pointer;margin-top:4px}.b2-cerr{font-size:15px;font-weight:600;line-height:1.5}.b2-cerrbtn{margin-top:10px;font-size:15px;font-weight:700;padding:6px 12px;border-radius:10px;border:none;background:#eef2ff;color:#4f46e5;cursor:pointer}'; document.head.appendChild(s); })();
 
+/* José 14-12: metálico a 1-1-2026 = 470 € (dato suyo). Para que el metálico de hoy no cambie, los 470 se reparten como «Gastos míos sin apuntar» (47 €/mes, ene-oct). */
+function metal470(){ if(!D||!D.cuentas||D._fix470) return; const c=D.cuentas.find(x=>x.id==="metalico"); if(!c) return; const t=Date.now();
+  if(!(+c.inicial)){ c.inicial=470; c._t=t;
+    for(let m=1;m<=10;m++){ const ym="2026-"+String(m).padStart(2,"0"), fin=ym+"-"+String(new Date(2026,m,0).getDate()).padStart(2,"0"), id="v26-gm470-"+m;
+      if(!D.movs.some(x=>x.id===id)) D.movs.push({id,creado:t+m,tipo:"gasto",categoria:"Otros (sin detalle)",importe:47,fecha:fin,cuenta:"metalico",concepto:"Gastos míos sin apuntar",nota:"Metálico inicial 470 € (José 14-12): repartido 47 €/mes ene-oct",_t:t}); } }
+  D._fix470=1; guardar(); }
+const pintar_470=pintar; pintar=function(){ try{ metal470(); }catch(e){} return pintar_470.apply(this,arguments); };
 /* ===== BLOQUE 3 (José 13-12): VISTA MENSUAL al estilo de casa — totales con su desglose, apuntes justo debajo, cajas justas ===== */
 function grupoDeB3(t,c){ const g=GRUPOS_B1[t].find(([n,cs])=>cs.includes(c)); return g?g[0]:"Otras"; }
 /* José 13-12: Hogar, Regalos y Cenas especiales suben al nivel de Casa */
@@ -866,7 +874,7 @@ function ordenB3(t){ const b=GRUPOS_B1[t].map(([g])=>g); if(t!=="gasto") return 
 function desgloseB3(arr,t){ const o={}; arr.filter(x=>x.tipo===t&&cuenta_(x)).forEach(x=>{ const g=gB3(t,x.categoria); o[g]=(o[g]||0)+x.importe; });
   return ordenB3(t).filter(g=>o[g]||(t==="gasto"&&SIEMPRE_B3.includes(g))).map(g=>{ const esG=(t==="gasto"&&g.includes("Mis gastos")), abre=(t==="ingreso"&&(g.includes("Fijas")||g.includes("Devoluciones")))||(t==="gasto"&&g.includes("Hogar"))||esG; if(!abre) return `<div class="b3-f"><span>${g}</span><b>${eur(o[g]||0)}</b></div>`;
     if(esG){ const k="gastos", ab=!!abiertoB3[k], s={}; arr.filter(x=>x.tipo===t&&cuenta_(x)&&gB3(t,x.categoria)===g).forEach(x=>{ const n=subGrupoB3(x.categoria); s[n]=(s[n]||0)+x.importe; });
-      return `<div class="b3-f b3-abre" onclick="togB3('gastos')" title="Pulsa para ver el reparto"><span>${ab?"▾":"▸"} ${g}</span><b>${eur(o[g])}</b></div>`+(ab?`<div class="b3-det">${SUB_B3.map(([n])=>n).concat(["❔ Sin grupo"]).filter(n=>s[n]||n.includes("Recibos")).map(n=>{ const L=arr.filter(x=>x.tipo===t&&cuenta_(x)&&gB3(t,x.categoria)===g&&subGrupoB3(x.categoria)===n).sort((p,q)=>p.fecha<q.fecha?-1:1); if(!L.length) return `<div class="b3-f"><span>${n}</span><b>${eur(s[n]||0)}</b></div>`; const k2="sub:"+n, a2=!!abiertoB3[k2]; return `<div class="b3-f b3-abre" onclick="togB3('${k2.replace(/'/g,"")}')" title="Pulsa para ver los apuntes"><span>${a2?"▾":"▸"} ${n}</span><b>${eur(s[n])}</b></div>`+(a2?catsB3(n,L):""); }).join("")}</div>`:""); }
+      return `<div class="b3-f b3-abre" onclick="togB3('gastos')" title="Pulsa para ver el reparto"><span>${ab?"▾":"▸"} ${g}</span><b>${eur(o[g])}</b></div>`+(ab?`<div class="b3-det" style="max-height:none;overflow:visible">${SUB_B3.map(([n])=>n).concat(["❔ Sin grupo"]).filter(n=>s[n]||n.includes("Recibos")).map(n=>{ const L=arr.filter(x=>x.tipo===t&&cuenta_(x)&&gB3(t,x.categoria)===g&&subGrupoB3(x.categoria)===n).sort((p,q)=>p.fecha<q.fecha?-1:1); if(!L.length) return `<div class="b3-f"><span>${n}</span><b>${eur(s[n]||0)}</b></div>`; const k2="sub:"+n, a2=!!abiertoB3[k2]; return `<div class="b3-f b3-abre" onclick="togB3('${k2.replace(/'/g,"")}')" title="Pulsa para ver los apuntes"><span style="white-space:nowrap">${a2?"▾":"▸"} ${n}</span><b>${eur(s[n])}</b></div>`+(a2?catsB3(n,L):""); }).join("")}</div>`:""); }
     const kk=g.includes("Hogar")?"hogar":g.includes("Devoluciones")?"devol":"fijas", ab=!!abiertoB3[kk], L=arr.filter(x=>x.tipo===t&&cuenta_(x)&&gB3(t,x.categoria)===g).sort((p,q)=>p.fecha<q.fecha?-1:1);
     return `<div class="b3-f b3-abre" onclick="togB3('${kk}')" title="Pulsa para ver los apuntes"><span>${ab?"▾":"▸"} ${g}</span><b>${eur(o[g])}</b></div>`+(ab?`<div class="b3-det">${L.map(x=>`<div class="b3-f"><span>${esc(cortoB3(kk,x))}</span><b>${eur(x.importe)}</b></div>`).join("")}</div>`:""); }).join(""); }
 /* José 13-12: en lo abierto, solo «Jessi diciembre», sin fecha ni nombres largos */
@@ -1067,6 +1075,74 @@ function arreglo1412(){ if(!D||!D.movs||D._fix1412) return; let n=0; const M=id=
   ["b26-tr-531","b26-tr-532"].forEach(id=>{ const m=M(id); if(m){ m.categoria="Traspaso"; n++; } });
   D._fix1412=1; if(n) guardar(); }
 const pintar_1412=pintar; pintar=function(){ try{ arreglo1412(); }catch(e){} return pintar_1412.apply(this,arguments); };
+/* José 15-12: caja aparte, debajo de las viviendas, con las hojas para el asesor y la renta (cada una se imprime) */
+const ALQ_B7={"Democracia":["Alquiler piso"],"Velázquez":["Bajo (Alex)"]}, FUERA_HACIENDA_B7=["Velázquez"];
+function hojaVivB7(i,a){ const n=i.nombre, cg=D.categorias&&D.categorias.gasto?D.categorias.gasto:[];
+  const M=D.movs.filter(m=>m.fecha.slice(0,4)===String(a)&&!m.tras);
+  const cob=M.filter(m=>m.tipo==="ingreso"&&m.categoria!=="Devolución"&&(m.inmueble===n||(ALQ_B7[n]||[]).includes(m.categoria))).sort((p,q2)=>p.fecha<q2.fecha?-1:1);
+  const gas=M.filter(m=>m.tipo==="gasto"&&!m.devuelve&&(m.inmueble===n||(m.categoria||"").startsWith(n))).sort((p,q2)=>p.fecha<q2.fecha?-1:1);
+  const rep=M.filter(m=>m.tipo==="gasto"&&m.devuelve&&(m.inmueble===n||(m.categoria||"").startsWith(n))).sort((p,q2)=>p.fecha<q2.fecha?-1:1);
+  const s=L=>L.reduce((t,m)=>t+m.importe,0); return {n,nota:i.nota||"",cob,gas,rep,tc:s(cob),tg:s(gas),tr:s(rep),fuera:FUERA_HACIENDA_B7.includes(n)}; }
+function hojaRentaB7(a){ const M=D.movs.filter(m=>m.fecha.slice(0,4)===String(a)&&!m.tras), por=(t,c)=>M.filter(m=>m.tipo===t&&c.includes(m.categoria)).sort((p,q2)=>p.fecha<q2.fecha?-1:1);
+  return [["Pensión",por("ingreso",["Pensión"]),"ingreso"],["Intereses de cuentas",por("ingreso",["Intereses"]),"ingreso"],["Dividendos",por("ingreso",["Dividendos"]),"ingreso"],["Ventas de inversiones (importe vendido)",por("ingreso",["Venta de inversión"]),"ingreso"],
+    ["Impuestos pagados",por("gasto",["Impuestos"]),"gasto"],["Gestor (la declaración)",M.filter(m=>m.tipo==="gasto"&&(m.categoria==="Gestor"||/gestor/i.test(m.concepto||""))).sort((p,q2)=>p.fecha<q2.fecha?-1:1),"gasto"],["Salud (dentista, gafas, fisio, farmacia)",por("gasto",["Salud"]),"gasto"]]
+    .map(([t,L,k])=>({t,L,k,tot:L.reduce((s,m)=>s+m.importe,0)})); }
+function filasImpB7(L,signo){ return L.map(m=>`<tr><td>${fmtF(m.fecha)}</td><td>${esc(m.concepto||m.categoria)}</td><td class="n">${signo}${eur(m.importe)}</td></tr>`).join("")||`<tr><td colspan="3" class="s">Ninguno</td></tr>`; }
+function imprimirB7(que,a){ que=decodeURIComponent(que); a=String(a); let cuerpo="", titulo="";
+  if(que==="renta"){ titulo="Para la renta "+a+": ingresos, impuestos y gastos";
+    const H=hojaRentaB7(a); cuerpo=H.map(h=>`<h3>${esc(h.t)} · ${eur(h.tot)}</h3><table>${filasImpB7(h.L,h.k==="gasto"?"−":"")}<tr class="t"><td></td><td>Total</td><td class="n">${eur(h.tot)}</td></tr></table>`).join("")
+      + D.inmuebles.filter(i=>!FUERA_HACIENDA_B7.includes(i.nombre)).map(i=>{ const v=hojaVivB7(i,a); return `<h3>Vivienda ${esc(v.n)}: rendimiento ${eur(v.tc-v.tg)}</h3><p class="s">Cobros ${eur(v.tc)} − gastos ${eur(v.tg)} (detalle en su hoja)</p>`; }).join("")
+      + `<p class="s">Las ganancias o pérdidas de las ventas de inversiones las da el informe fiscal de cada bróker.</p>`; }
+  else { const i=D.inmuebles.find(x=>x.nombre===que); if(!i) return; const v=hojaVivB7(i,a); titulo="Vivienda "+v.n+" · "+a+(v.fuera?" (solo control nuestro, no va al asesor)":"");
+    cuerpo=`<p class="s">${esc(v.nota)}</p><h3>Cobros · ${eur(v.tc)}</h3><table>${filasImpB7(v.cob,"")}</table><h3>Gastos · ${eur(v.tg)}</h3><table>${filasImpB7(v.gas,"−")}</table>
+      <h3>Beneficio · ${eur(v.tc-v.tg)}</h3>${v.rep.length?`<h3>Recibos que adelanto y me devuelven (no cuentan) · ${eur(v.tr)}</h3><table>${filasImpB7(v.rep,"")}</table>`:""}`; }
+  const w=window.open("","_blank"); if(!w){ alert("El navegador ha bloqueado la ventana de imprimir"); return; }
+  w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${esc(titulo)}</title><style>body{font:15px Arial,sans-serif;margin:24px;color:#000}h2{font-size:20px;margin:0 0 4px}h3{font-size:16px;margin:18px 0 6px}table{border-collapse:collapse;width:100%}td{border-bottom:1px solid #ccc;padding:4px 6px}td.n{text-align:right;white-space:nowrap}tr.t td{font-weight:bold;border-top:2px solid #000}.s{color:#555}</style></head><body><h2>${esc(titulo)}</h2><p class="s">Sacado de mi app de cuentas el ${fmtF(hoyISO())}</p>${cuerpo}</body></html>`);
+  w.document.close(); w.focus(); setTimeout(()=>w.print(),300); }
+function cajaAsesorB7(ym){ const a=ym.slice(0,4);
+  return plegB3("asesor","📄 Para el asesor y la renta "+a,"Una hoja por vivienda y otra con pensión, impuestos y gastos · cada una se imprime",()=>{
+    const V=D.inmuebles.map(i=>hojaVivB7(i,a)), H=hojaRentaB7(a);
+    const fV=V.map(v=>`<div class="b3-f" style="align-items:center"><span>🏠 <b>${esc(v.n)}</b> ${v.fuera?`<span class="suave">(solo control nuestro)</span>`:""}<br><span class="suave">Cobros ${eur(v.tc)} · gastos ${eur(v.tg)}</span></span><span style="white-space:nowrap"><b class="${v.tc-v.tg>=0?"mas":"menos"}">${eur(v.tc-v.tg)}</b> <button class="btn" onclick="imprimirB7('${q(v.n)}','${a}')">🖨 Imprimir</button></span></div>`).join("");
+    const fR=H.map(h=>`<div class="b3-f"><span>${esc(h.t)}</span><b class="${h.k==="gasto"?"menos":"mas"}">${eur(h.tot)}</b></div>`).join("");
+    const HI=hojaInvB7(a), fI=`<div class="b3-f" style="align-items:center;margin-top:6px"><span>📈 <b>Inversiones</b><br><span class="suave">Compras ${eur(HI.com)} · ventas ${eur(HI.ven)} · intereses ${eur(HI.int)}</span></span><span style="white-space:nowrap"><button class="btn" onclick="imprimirB7('inv','${a}')">🖨 Imprimir</button></span></div>`;
+    return `<div style="padding:4px 2px">${fV}${fI}<div class="suave" style="margin:14px 0 4px;font-weight:bold">Pensión, impuestos y gastos que se declaran</div>${fR}
+      <div style="text-align:right;margin-top:8px"><button class="btn" onclick="imprimirB7('renta','${a}')">🖨 Imprimir hoja de la renta</button></div></div>`; }); }
+const cajaInm_B7=cajaInmB3; cajaInmB3=function(ym){ return cajaInm_B7(ym)+cajaAsesorB7(ym); };
+/* José 15-12: hoja de inversiones para el asesor (compras, ventas, intereses y dividendos por banco; la ganancia la da el informe fiscal) */
+function hojaInvB7(a){ const M=D.movs.filter(m=>m.fecha.slice(0,4)===String(a)&&["Inversión","Venta de inversión","Intereses","Dividendos"].includes(m.categoria));
+  const nom=id=>(D.cuentas.find(c=>c.id===id)||{nombre:id}).nombre, ids=[...new Set(M.map(m=>m.cuenta))];
+  const B=ids.map(id=>{ const X=M.filter(m=>m.cuenta===id).sort((p,q2)=>p.fecha<q2.fecha?-1:1), s=c=>X.filter(m=>m.categoria===c).reduce((t,m)=>t+(c==="Inversión"&&m.tipo==="ingreso"?-m.importe:m.importe),0);
+    return {id,n:nom(id),X,com:s("Inversión"),ven:s("Venta de inversión"),int:s("Intereses"),div:s("Dividendos")}; }).sort((p,q2)=>(q2.ven+q2.com)-(p.ven+p.com));
+  const T=k=>B.reduce((t,b)=>t+b[k],0); return {B,com:T("com"),ven:T("ven"),int:T("int"),div:T("div")}; }
+const imprimir_B7=imprimirB7; imprimirB7=function(que,a){ if(decodeURIComponent(que)!=="inv") return imprimir_B7(que,a);
+  const H=hojaInvB7(a), titulo="Inversiones "+a+": compras, ventas, intereses y dividendos";
+  const cuerpo=H.B.map(b=>`<h3>${esc(b.n)}</h3><p class="s">Compras ${eur(b.com)} · ventas ${eur(b.ven)} · intereses ${eur(b.int)} · dividendos ${eur(b.div)}</p><table>${b.X.map(m=>`<tr><td>${fmtF(m.fecha)}</td><td>${esc(m.categoria)}${m.concepto&&m.concepto!==m.categoria?" · "+esc(m.concepto):""}</td><td class="n">${m.categoria==="Inversión"&&m.tipo==="gasto"?"−":m.categoria==="Inversión"?"+":""}${eur(m.importe)}${m.categoria==="Inversión"&&m.tipo==="ingreso"?" (devuelto)":""}</td></tr>`).join("")}</table>`).join("")
+    + `<h3>Totales</h3><table><tr><td>Compras</td><td class="n">${eur(H.com)}</td></tr><tr><td>Ventas (importe vendido)</td><td class="n">${eur(H.ven)}</td></tr><tr><td>Intereses</td><td class="n">${eur(H.int)}</td></tr><tr><td>Dividendos</td><td class="n">${eur(H.div)}</td></tr></table>
+      <p class="s">La ganancia o pérdida de cada venta NO sale de aquí: la da el informe fiscal de cada banco (Trade Republic en su app; Renta 4 y Caja Mar, cerradas, hay que pedírselo).</p>`;
+  const w=window.open("","_blank"); if(!w){ alert("El navegador ha bloqueado la ventana de imprimir"); return; }
+  w.document.write(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${esc(titulo)}</title><style>body{font:15px Arial,sans-serif;margin:24px;color:#000}h2{font-size:20px;margin:0 0 4px}h3{font-size:16px;margin:18px 0 6px}table{border-collapse:collapse;width:100%}td{border-bottom:1px solid #ccc;padding:4px 6px}td.n{text-align:right;white-space:nowrap}.s{color:#555}</style></head><body><h2>${esc(titulo)}</h2><p class="s">Sacado de mi app de cuentas el ${fmtF(hoyISO())}</p>${cuerpo}</body></html>`);
+  w.document.close(); w.focus(); setTimeout(()=>w.print(),300); };
+
+/* José 15-12: «Mis gastos» en 7 grupos para 2027, con sus partes (lo decidido en la Word de grupos) */
+const GRUPOS7_B8=[
+  ["🍺 Bares y ocio",["Comida/Cena","Almuerzo","Copas","Merienda","Cine","Bares y ocio"]],
+  ["🛒 Súper",["Alcohol y cocacolas","Súper y bebida"]],
+  ["🚕 Transportes",["Taxis","Garaje y furgoneta"]],
+  ["🧍 Personal",["Ropa","Salud","Peluquería","Libros","Música (ensayo)","Pesca"]],
+  ["📄 Recibos y suscripciones",["Teléfono de Jose","Claude","Suno","ElevenLabs","Avast","GS","Informática","Suscripciones e informática"]],
+  ["🏛️ Impuestos",["Impuestos"]],
+  ["📦 Otros",["Otros","Otros (sin detalle)","Gastos de Jose"]]];
+(function(){ const mg=GRUPOS_B1.gasto.find(([g])=>g.includes("Mis gastos")); if(mg) GRUPOS7_B8.forEach(([,cs])=>cs.forEach(c=>{ if(!mg[1].includes(c)) mg[1].push(c); }));
+  SUB_B3.splice(0,SUB_B3.length,...GRUPOS7_B8); })();
+/* las categorías nuevas aparecen al apuntar; las viejas que ya nadie usa se quitan de la lista (nunca se toca un apunte) */
+const NUEVAS_B8=["Comida/Cena","Almuerzo","Copas","Merienda","Cine","Alcohol y cocacolas","Claude","Suno","ElevenLabs","Avast","GS","Informática","Pesca"];
+const VIEJAS_B8=["Bares y ocio","Súper y bebida","Suscripciones e informática","Garaje y furgoneta","Otros (sin detalle)","Gastos de Jose"];
+function categorias7B8(){ if(!D||!D.categorias||!D.categorias.gasto) return; const L=D.categorias.gasto; let cambio=false;
+  NUEVAS_B8.forEach(c=>{ if(!L.includes(c)){ L.push(c); cambio=true; } });
+  VIEJAS_B8.forEach(c=>{ const i=L.indexOf(c); if(i>=0&&!D.movs.some(m=>m.categoria===c)){ L.splice(i,1); cambio=true; } });
+  if(cambio){ D._modCfg=Date.now(); guardar(); } }
+const pintar_B8=pintar; pintar=function(){ try{ categorias7B8(); }catch(e){} return pintar_B8.apply(this,arguments); };
+
 /* ===== BLOQUE 4 (José 13-12): VISTA ANUAL al estilo de casa — mismas cuatro cajas que el mes, luego gráficas y la tabla ===== */
 function anualB4(){
   const a=anioSel, ms=[...Array(12)].map((_,i)=>a+"-"+String(i+1).padStart(2,"0")), hoy=hoyISO();
@@ -1158,7 +1234,59 @@ patriTotalB2=function(){ const P=D.patri; if(!P) return null; const CA=carteraB5
 /* precios de hoy: también para los valores nuevos que solo están en los apuntes */
 ponPrecios=function(){ const P=D.patri, CA=carteraB5();
   abrir(`<button class="x" value="x">×</button><h2>Precios de hoy</h2><p class="suave">Escribe el precio de cada valor (lo ves en Trade Republic).</p><label>Fecha de los precios</label><input id="pf" type="date" value="${hoyISO()}" required>${CA.map((a,i)=>`<label>${esc(a.activo)}</label><input id="pp${i}" type="number" inputmode="decimal" step="0.0001" value="${a.precio}">`).join("")}<button class="btn ancho" value="ok">Guardar</button>`,
-   ()=>{ CA.forEach((a,i)=>{ const v=+val("pp"+i); if(!(v>0)) return; const o=P.cartera.find(x=>x.activo===a.activo); if(o) o.precio=v; else { P.preciosExtra=P.preciosExtra||{}; P.preciosExtra[a.activo]=v; } }); P.fechaPrecios=val("pf"); guardar(); pintar(); }); };
+   ()=>{ CA.forEach((a,i)=>{ const v=+val("pp"+i); if(!(v>0)) return; const o=P.cartera.find(x=>x.activo===a.activo); if(o) o.precio=v; else { P.preciosExtra=P.preciosExtra||{}; P.preciosExtra[a.activo]=v; } }); P.fechaPrecios=val("pf"); try{ semillaB9(); }catch(e){} guardar(); pintar(); }); };
+/* José 15-12: PATRIMONIO ENTRE FECHAS — pones desde y hasta y todo sale de los apuntes.
+   Inversiones: el último valor apuntado antes de esa fecha + compras − ventas desde entonces.
+   Cada vez que se actualizan los precios se guarda ese valor con su fecha (P.valInv). */
+function semillaB9(){ const P=D&&D.patri; if(!P) return; let c=false;
+  if(!P.valInv){ P.valInv=[{f:"2025-12-31",v:19550.82,n:"Inicio: Renta 4, Trade Republic y Caja Rural (tu tabla)"},{f:"2026-10-27",v:2719,n:"Trade Republic, tu tabla del 27-10"}]; c=true; }
+  const fu=(P.bienes||[]).find(b=>/furgo/i.test(b.nombre)); if(fu&&!fu.hist){ fu.hist={"2026-01":12900,"2026-02":12520,"2026-03":12140,"2026-04":11760,"2026-05":11380,"2026-06":11000}; c=true; }
+  if(P.fechaPrecios){ const v=Math.round(carteraB5().reduce((s,a)=>s+a.titulos*a.precio,0)*100)/100, e=P.valInv.find(x=>x.f===P.fechaPrecios);
+    if(!e){ P.valInv.push({f:P.fechaPrecios,v,n:"Precios actualizados"}); c=true; } else if(e.n==="Precios actualizados"&&Math.abs(e.v-v)>0.004){ e.v=v; c=true; } }
+  if(c){ P.valInv.sort((a,b)=>a.f<b.f?-1:1); D._modCfg=Date.now(); guardar(); } }
+const sgB9=m=>m.tipo==="ingreso"?m.importe:-m.importe;
+function cuentaEnB9(id,d){ const c=D.cuentas.find(x=>x.id===id); return (c?+c.inicial:0)+D.movs.filter(m=>m.cuenta===id&&m.fecha.slice(0,10)<=d).reduce((s,m)=>s+sgB9(m),0); }
+function invEnB9(d){ const L=(D.patri.valInv||[]).filter(x=>x.f<=d); if(!L.length) return {v:0,de:""}; const b=L[L.length-1];
+  const fl=D.movs.filter(m=>m.fecha.slice(0,10)>b.f&&m.fecha.slice(0,10)<=d).reduce((s,m)=>m.categoria==="Inversión"?s+(m.tipo==="gasto"?m.importe:-m.importe):m.categoria==="Venta de inversión"?s-m.importe:s,0);
+  return {v:b.v+fl,de:b.f,base:b.v,mov:fl}; }
+function prestEnB9(p,d){ return pendiente(p)+D.movs.filter(m=>m.fecha.slice(0,10)>d).reduce((s,m)=>m.categoria==="Devuelve "+p.nombre&&m.tipo==="ingreso"?s+m.importe:m.categoria==="Préstamo a "+p.nombre&&m.tipo==="gasto"?s-m.importe:s,0); }
+function alexEnB9(i,d){ const p=personaInmB3(i); let debe=0;
+  if(p){ const ym=mesDe(d), cu=D.cuotas.filter(c=>c.persona===p&&c.desde<=ym), toca=cu.reduce((s,c)=>s+c.importe*Math.max(0,mesesEntre(c.desde,ym)),0);
+    const pag=D.movs.filter(m=>m.tipo==="ingreso"&&m.persona===p&&m.fecha.slice(0,10)<=d&&cu.some(c=>c.categoria===m.categoria)).reduce((s,m)=>s+m.importe,0); debe=Math.max(0,toca-pag); }
+  const X=D.movs.filter(m=>m.inmueble===i.nombre&&m.fecha.slice(0,10)<=d), ad=X.filter(m=>m.tipo==="gasto"&&m.devuelve).reduce((s,m)=>s+m.importe,0), dv=X.filter(m=>m.tipo==="ingreso"&&m.categoria==="Devolución").reduce((s,m)=>s+m.importe,0);
+  return {p,v:Math.round((debe+Math.max(0,ad-dv))*100)/100}; }
+function bienEnB9(b,d){ if(!b.hist) return b.valor; const ks=Object.keys(b.hist).filter(k=>k<=mesDe(d)).sort(); return ks.length?b.hist[ks[ks.length-1]]:(Object.keys(b.hist).length?b.hist[Object.keys(b.hist).sort()[0]]:b.valor); }
+function patriEnB9(d){ const P=D.patri, hoy=hoyISO(), F=[]; let sin=0;
+  D.cuentas.forEach(c=>{ const v=cuentaEnB9(c.id,d); F.push({k:"c:"+c.id,g:"Dinero",n:c.nombre,v}); sin+=v; });
+  const iv=invEnB9(d); F.push({k:"inv",g:"Inversiones",n:"Inversiones",v:iv.v}); sin+=iv.v;
+  P.prestamos.forEach(p=>{ const v=prestEnB9(p,d); F.push({k:"p:"+p.nombre,g:"Me deben",n:"Préstamo · "+p.nombre,v}); sin+=v; });
+  D.inmuebles.forEach(i=>{ const a=alexEnB9(i,d); if(a.p){ F.push({k:"a:"+i.nombre,g:"Me deben",n:"Cuotas y recibos · "+a.p,v:a.v}); sin+=a.v; } });
+  P.bienes.filter(b=>/furgo/i.test(b.nombre)).forEach(b=>{ const v=bienEnB9(b,d); F.push({k:"b:"+b.nombre,g:"Bienes",n:b.nombre,v}); sin+=v; });
+  if(d>=hoy&&+P.casaFalta){ F.push({k:"falta",g:"Bienes",n:"Falta poner en casa",v:-P.casaFalta}); sin-=P.casaFalta; }
+  let inm=0; P.bienes.filter(b=>!/furgo/i.test(b.nombre)).forEach(b=>{ const v=bienEnB9(b,d); F.push({k:"i:"+b.nombre,g:"Inmuebles",n:b.nombre,v}); inm+=v; });
+  F.forEach(f=>f.v=(Math.round(f.v*100)/100)||0); return {F,sin:Math.round(sin*100)/100,con:Math.round((sin+inm)*100)/100}; }
+let desdeB9="2026-01-01", hastaB9="";
+function cajaFechasB9(){ const hoy=hoyISO(), h=hastaB9||hoy, A=patriEnB9(diaAntesB9(desdeB9)), B=patriEnB9(h), ab=!!abiertoB3["caja:fechas"];
+  const r=(n,a,b,tot)=>{ const d=b-a, st=tot?` style="background:#bfdbfe;font-weight:800;font-size:1.05em"`:""; return `<tr${st}><td>${n}</td><td class="n">${tot?"<b>":""}${eur(a)}${tot?"</b>":""}</td><td class="n">${tot?"<b>":""}${eur(b)}${tot?"</b>":""}</td><td class="n ${Math.abs(d)<0.005?"":d>0?"mas":"menos"}">${Math.abs(d)<0.005?"—":(d>0?"+":"−")+eur(Math.abs(d))}</td></tr>`; };
+  let filas="", g0=""; B.F.forEach(f=>{ const a=(A.F.find(x=>x.k===f.k)||{v:0}).v; if(Math.abs(a)<0.005&&Math.abs(f.v)<0.005) return; if(f.g==="Inmuebles"&&g0!=="Inmuebles") filas+=r(`<b>Total sin inmuebles</b>`,A.sin,B.sin,1); if(f.g!==g0){ const sg=(X,g)=>X.F.filter(x=>x.g===g).reduce((s,x)=>s+x.v,0), sa=sg(A,f.g), sb=sg(B,f.g), sd=sb-sa; filas+=`<tr style="background:var(--suave2,rgba(99,102,241,.06))"><td style="padding-top:10px"><b>${f.g}</b></td><td class="n"><b>${eur(sa)}</b></td><td class="n"><b>${eur(sb)}</b></td><td class="n ${Math.abs(sd)<0.005?"":sd>0?"mas":"menos"}"><b>${Math.abs(sd)<0.005?"—":(sd>0?"+":"−")+eur(Math.abs(sd))}</b></td></tr>`; g0=f.g; } filas+=r(f.n,a,f.v); });
+  filas+=r(`<b>Total con inmuebles</b>`,A.con,B.con,1);
+  return `<div class="tarjeta"><div class="tcab" style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><h2>📅 Patrimonio entre fechas</h2><div class="sub">Pon desde y hasta: todo sale de los apuntes · sin inmuebles ${eur(A.sin)} → ${eur(B.sin)}</div></div>
+    <button class="btn" onclick="togB3('caja:fechas')" style="white-space:nowrap">${ab?"▴ cerrar":"▾ abrir"}</button></div>
+    ${ab?`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:10px 0 6px">${[["Patrimonio a "+fmtF(desdeB9),A.sin,A.con,""],["Patrimonio a "+fmtF(h),B.sin,B.con,""],["Diferencia",B.sin-A.sin,B.con-A.con,"d"]].map(([n,x,y,k])=>`<div class="tarjeta" style="margin:0;padding:14px"><div class="suave" style="font-weight:bold">${n}</div><div style="font-size:24px;font-weight:800;margin:4px 0" class="${k?(x>=0?"mas":"menos"):""}">${k?(x>=0?"+":"−")+eur(Math.abs(x)):eur(x)}</div><div class="suave">sin inmuebles</div><div style="margin-top:6px"><b class="${k?(y>=0?"mas":"menos"):""}">${k?(y>=0?"+":"−")+eur(Math.abs(y)):eur(y)}</b> <span class="suave">con inmuebles</span></div></div>`).join("")}</div>
+    <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin:8px 0 12px"><label>Desde <input type="date" min="2026-01-01" value="${desdeB9}" onchange="desdeB9=this.value||'2026-01-01';pintar()"></label><label>Hasta <input type="date" min="2026-01-01" value="${h}" onchange="hastaB9=this.value;pintar()"></label></div>
+    <div class="envoltura"><style>.tf9 td{text-transform:none!important}</style><table class="tabla tf9"><tr><th>Qué</th><th>${fmtF(desdeB9)}</th><th>${fmtF(h)}</th><th>Diferencia</th></tr>${filas}</table></div>
+    <p class="suave" style="margin:8px 0 0">Las inversiones usan el último valor apuntado antes de cada fecha, más las compras y menos las ventas desde entonces. Cada vez que actualizas los precios, la app guarda ese valor.</p>`:""}</div>`; }
+const patrimonio_B9=patrimonioB5; patrimonioB5=function(){ try{ semillaB9(); }catch(e){} patrimonio_B9.apply(this,arguments); try{ if(D.patri) V.insertAdjacentHTML("beforeend",cajaFechasB9()); }catch(e){ console.error(e); } };
+
+function diaAntesB9(d){ const x=new Date(d+"T12:00:00"); x.setDate(x.getDate()-1); return x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0")+"-"+String(x.getDate()).padStart(2,"0"); }
+
+/* José 15-12: cartel con el último valor de inversiones usado en cada fecha */
+function cartelInvB9(d,et){ et=et||fmtF(d); const iv=invEnB9(d); if(!iv.de) return `<div>📌 A ${et} no hay ningún valor de inversiones apuntado.</div>`;
+  return `<div>📌 Inversiones a ${et}: último valor apuntado <b>${eur(iv.base)}</b> del <b>${fmtF(iv.de)}</b>${Math.abs(iv.mov)>=0.005?` · ${iv.mov>0?"+":"−"}${eur(Math.abs(iv.mov))} de compras y ventas desde entonces`:""}</div>`; }
+const cajaFechas_B9b=cajaFechasB9; cajaFechasB9=function(){ let h=cajaFechas_B9b(); const hh=hastaB9||hoyISO();
+  const cart=`<div style="background:#fef9c3;border:1px solid #facc15;border-radius:10px;padding:10px 14px;margin:0 0 12px;line-height:1.7">${cartelInvB9(diaAntesB9(desdeB9),fmtF(desdeB9))}${cartelInvB9(hh)}</div>`;
+  return h.replace('<div class="envoltura"><style>.tf9',cart+'<div class="envoltura"><style>.tf9'); };
+
 /* ===== AGENDA (José 13-12): hoy a la vista, botón «Próximos 7 días» (rojo si hay algo, verde si no)
    a pantalla completa, horas, aviso con pitido y cartel, y botón para pasar la cita al Calendario de Google.
    Sirve para las dos apps (la mía y la de casa). Cada app puede definir AG_extra(d1,d2) con sus pagos. ===== */
@@ -1444,7 +1572,7 @@ function juntar(a,b){ if(!b) return a; if(!a) return b;
   const ab=Object.assign({},b._agBorr||{}); Object.keys(a._agBorr||{}).forEach(k=>{ ab[k]=Math.max(+ab[k]||0,+a._agBorr[k]||0); });
   const ag={}; (viejo.agenda||[]).concat(nuevo.agenda||[]).forEach(n=>{ const y=ag[n.id]; if(!y||(+n._t||0)>=(+y._t||0)) ag[n.id]=n; });
   r.agenda=Object.values(ag).filter(n=>{ const t=ab[n.id]; return !t||(+n._t||0)>t; }); r._agBorr=ab;
-  r._borr=borr; r._mod=Math.max(+a._mod||0,+b._mod||0); r._modCfg=Math.max(+a._modCfg||0,+b._modCfg||0); return r; }
+  r._borr=borr; r._mod=Math.max(+a._mod||0,+b._mod||0); r._modCfg=Math.max(+a._modCfg||0,+b._modCfg||0); try{ const L={}; [a,b].forEach(x=>((x&&x.patri&&x.patri.valInv)||[]).forEach(e=>{ const y=L[e.f]; if(!y||e.n==="Precios actualizados") L[e.f]=e; })); if(r.patri&&Object.keys(L).length) r.patri.valInv=Object.values(L).sort((x,y)=>x.f<y.f?-1:1); }catch(e){} return r; }
 /* 1.ª vez en este aparato: si en Drive ya hay datos, se toman ENTEROS (los del ordenador)
    y solo se añaden los apuntes que este aparato hizo DESPUÉS del último de Drive. El móvil no puede ser el primero. */
 function primera(loc,rem){ if(!rem){ if(MOVIL) throw new Error("Conecta primero el ordenador"); return loc; }
