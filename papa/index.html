@@ -533,7 +533,7 @@ function mas(){
      ${cuentasV().map(c=>`<div class="fila"><span>${esc(c.nombre)}<br><span class="suave">Al empezar: ${eur(c.inicial)}</span></span><span><b>${eur(saldoCuenta(c.id))}</b> <button class="btn claro" style="padding:6px 10px;margin-left:6px" onclick="editCuenta('${c.id}')">Cambiar</button></span></div>`).join("")}
      <button class="btn claro ancho" onclick="editCuenta()">+ Añadir cuenta</button></div>
    <div class="tarjeta"><div class="tcab"><div><h2>Metas de ahorro</h2><div class="sub">Para lo que estás juntando dinero</div></div></div>
-     ${D.metas.length?D.metas.map(m=>{const p=Math.min(100,m.ahorrado/m.objetivo*100||0);return `<div class="pres"><div class="l1"><span class="nom"><b>${esc(m.nombre)}</b></span><span>${eur(m.ahorrado)} de ${eur(m.objetivo)}</span></div><div class="barra"><i style="width:${p}%"></i></div><div style="display:flex;gap:8px;margin-top:8px"><button class="btn claro" onclick="aportar('${m.id}')">Añadir dinero</button><button class="btn rojo" onclick="borrarMeta('${m.id}')">Quitar</button></div></div>`}).join(""):`<div class="vacio">Aún no tienes metas. Por ejemplo: «Vacaciones», 600 €.</div>`}
+     ${D.metas.length?D.metas.map(m=>{const p=Math.min(100,m.ahorrado/m.objetivo*100||0);return `<div class="pres"><div class="l1"><span class="nom"><b>${esc(m.nombre)}</b></span><span>${eur(m.ahorrado)} de ${eur(m.objetivo)}</span></div><div class="barra"><i style="width:${p}%"></i></div><div style="display:flex;gap:8px;margin-top:8px"><button class="btn claro" onclick="aportar('${m.id}')">Meter o sacar dinero</button><button class="btn rojo" onclick="borrarMeta('${m.id}')">Quitar</button></div></div>`}).join(""):`<div class="vacio">Aún no tienes metas. Por ejemplo: «Vacaciones», 600 €.</div>`}
      <button class="btn ancho" onclick="nuevaMeta()">+ Nueva meta</button></div>
   </div>
   <div class="rej dos">
@@ -790,7 +790,7 @@ function editarB1(id){
 
 /* ===== BLOQUE 2 (José 13-12): PANEL DE SALDOS — solo totales + caja «Hoy» (agenda y avisos) ===== */
 function patriTotalB2(){ const P=D.patri; if(!P) return null;
-  const valor=P.cartera.reduce((s,a)=>s+a.titulos*a.precio,0), dinero=saldoTotal();
+  const valor=P.cartera.reduce((s,a)=>s+a.titulos*a.precio,0), dinero=saldoTotal()+metasTotB11();
   const deben=P.prestamos.reduce((s,p)=>s+pendiente(p),0)+totalDeudas(), bienes=P.bienes.reduce((s,b)=>s+b.valor,0);
   return {total:dinero+valor+deben+bienes-(+P.casaFalta||0),dinero,valor,deben,bienes}; }
 function notasHoyB2(){ const hoy=hoyISO(); return (D.agenda||[]).filter(n=>!n.hecha&&n.fecha<=hoy).sort((a,b)=>a.fecha.localeCompare(b.fecha)); }
@@ -1202,14 +1202,14 @@ function patrimonioB5(){
   const P=D.patri;
   if(!P){ V.innerHTML=barraVista()+`<div class="tarjeta"><div class="vacio">Aún no hay datos de patrimonio.</div></div>`; return; }
   const CA=carteraB5(), valor=CA.reduce((s,a)=>s+a.titulos*a.precio,0), coste=CA.reduce((s,a)=>s+a.coste,0), gan=valor-coste;
-  const dinero=saldoTotal(), prest=P.prestamos.reduce((s,p)=>s+pendiente(p),0), pers=totalDeudas(), deben=prest+pers, bienes=P.bienes.reduce((s,b)=>s+b.valor,0), falta=+P.casaFalta||0;
+  const dinero=saldoTotal()+metasTotB11(), prest=P.prestamos.reduce((s,p)=>s+pendiente(p),0), pers=totalDeudas(), deben=prest+pers, bienes=P.bienes.reduce((s,b)=>s+b.valor,0), falta=+P.casaFalta||0;
   const total_=dinero+valor+deben+bienes-falta, hoy=hoyISO();
   const f=(n,v,c="")=>`<div class="b3-f"><span>${n}</span><b class="${c}">${v}</b></div>`;
   const reparto=[{n:"Bienes (piso, bajo, furgoneta)",v:bienes,c:"#6366f1"},{n:"Me deben",v:deben,c:"#f97316"},{n:"Dinero en cuentas",v:dinero,c:"#10b981"},{n:"Inversiones",v:valor,c:"#0ea5e9"}];
   V.innerHTML = barraVista() + `
   <div class="b3-cajas">
    ${cajaB3("Mi patrimonio","🏦",eur(total_),"azul",f("Dinero",eur(dinero))+f("Inversiones",eur(valor))+`<div class="b3-f b3-abre" onclick="togB3('pat:deben')" title="Pulsa para ver quién"><span>${abiertoB3["pat:deben"]?"▾":"▸"} Me deben</span><b>${eur(deben)}</b></div>`+(abiertoB3["pat:deben"]?`<div class="b3-det">${P.prestamos.map(p=>f(esc(p.nombre)+(p.nota?` <small class="suave">· ${esc(p.nota)}</small>`:""),eur(pendiente(p)))).join("")+personasConDeuda().filter(x=>x.debe>0.005).map(x=>f(esc(x.p)+` <small class="suave">· cuotas y recibos</small>`,eur(x.debe))).join("")}</div>`:"")+f("Bienes",eur(bienes))+(falta?f("Falta poner en casa","−"+eur(falta),"menos"):""))}
-   ${cajaB3("Dinero en cuentas","💶",eur(dinero),"mas",cuentasV().map(c=>f(esc(c.nombre),eur(saldoCuenta(c.id)),saldoCuenta(c.id)<0?"menos":"")).join(""))}
+   ${cajaB3("Dinero en cuentas","💶",eur(dinero),"mas",cuentasV().map(c=>f(esc(c.nombre),eur(saldoCuenta(c.id)),saldoCuenta(c.id)<0?"menos":"")).join("")+(metasTotB11()?f("🐷 AHORRO (metas)",eur(metasTotB11()),"mas"):""))}
    ${cajaB3("Inversiones hoy","📈",eur(valor),gan>=0?"mas":"menos",f("Me costaron",eur(coste))+f(gan>=0?"Gano":"Pierdo",(gan>=0?"+":"−")+eur(Math.abs(gan)),gan>=0?"mas":"menos")+f("En %",(coste?(gan/coste*100).toLocaleString("es-ES",{maximumFractionDigits:1}):"0")+" %",gan>=0?"mas":"menos"))}
   </div>
   <div class="b3-pie">Dinero a ${fmtF(hoy)} · inversiones con los precios del ${fmtF(P.fechaPrecios)}</div>
@@ -1228,7 +1228,7 @@ function patrimonioB5(){
     <tr><td><b>Total</b></td><td></td><td><b>${eur(coste)}</b></td><td></td><td><b>${eur(valor)}</b></td><td class="${gan>=0?"mas":"menos"}"><b>${gan>=0?"+":""}${eur(gan)}</b></td></tr></table></div>`)}`;
 }
 /* el Panel de saldos usa la misma cartera (con las compras apuntadas) */
-patriTotalB2=function(){ const P=D.patri; if(!P) return null; const CA=carteraB5(), valor=CA.reduce((s,a)=>s+a.titulos*a.precio,0), dinero=saldoTotal();
+patriTotalB2=function(){ const P=D.patri; if(!P) return null; const CA=carteraB5(), valor=CA.reduce((s,a)=>s+a.titulos*a.precio,0), dinero=saldoTotal()+metasTotB11();
   const deben=P.prestamos.reduce((s,p)=>s+pendiente(p),0)+totalDeudas(), bienes=P.bienes.reduce((s,b)=>s+b.valor,0);
   return {total:dinero+valor+deben+bienes-(+P.casaFalta||0),dinero,valor,deben,bienes}; };
 /* precios de hoy: también para los valores nuevos que solo están en los apuntes */
@@ -1241,8 +1241,10 @@ ponPrecios=function(){ const P=D.patri, CA=carteraB5();
 function semillaB9(){ const P=D&&D.patri; if(!P) return; let c=false;
   if(!P.valInv){ P.valInv=[{f:"2025-12-31",v:19550.82,n:"Inicio: Renta 4, Trade Republic y Caja Rural (tu tabla)"},{f:"2026-10-27",v:2719,n:"Trade Republic, tu tabla del 27-10"}]; c=true; }
   const fu=(P.bienes||[]).find(b=>/furgo/i.test(b.nombre)); if(fu&&!fu.hist){ fu.hist={"2026-01":12900,"2026-02":12520,"2026-03":12140,"2026-04":11760,"2026-05":11380,"2026-06":11000}; c=true; }
-  if(P.fechaPrecios){ const v=Math.round(carteraB5().reduce((s,a)=>s+a.titulos*a.precio,0)*100)/100, e=P.valInv.find(x=>x.f===P.fechaPrecios);
-    if(!e){ P.valInv.push({f:P.fechaPrecios,v,n:"Precios actualizados"}); c=true; } else if(e.n==="Precios actualizados"&&Math.abs(e.v-v)>0.004){ e.v=v; c=true; } }
+  if(P.fechaPrecios){ const CA=carteraB5().filter(a=>a.titulos>0), v=Math.round(CA.reduce((s,a)=>s+a.titulos*a.precio,0)*100)/100, e=P.valInv.find(x=>x.f===P.fechaPrecios);
+    const det={}; CA.forEach(a=>{ det[a.activo]={p:+a.precio,t:Math.round(a.titulos*1e6)/1e6,c:Math.round((+a.coste||0)*100)/100}; });
+    if(!e){ P.valInv.push({f:P.fechaPrecios,v,n:"Precios actualizados",d:det}); c=true; }
+    else if(e.n==="Precios actualizados"&&(Math.abs(e.v-v)>0.004||JSON.stringify(e.d||{})!==JSON.stringify(det))){ e.v=v; e.d=det; c=true; } }
   if(c){ P.valInv.sort((a,b)=>a.f<b.f?-1:1); D._modCfg=Date.now(); guardar(); } }
 const sgB9=m=>m.tipo==="ingreso"?m.importe:-m.importe;
 function cuentaEnB9(id,d){ const c=D.cuentas.find(x=>x.id===id); return (c?+c.inicial:0)+D.movs.filter(m=>m.cuenta===id&&m.fecha.slice(0,10)<=d).reduce((s,m)=>s+sgB9(m),0); }
@@ -1286,6 +1288,62 @@ function cartelInvB9(d,et){ et=et||fmtF(d); const iv=invEnB9(d); if(!iv.de) retu
 const cajaFechas_B9b=cajaFechasB9; cajaFechasB9=function(){ let h=cajaFechas_B9b(); const hh=hastaB9||hoyISO();
   const cart=`<div style="background:#fef9c3;border:1px solid #facc15;border-radius:10px;padding:10px 14px;margin:0 0 12px;line-height:1.7">${cartelInvB9(diaAntesB9(desdeB9),fmtF(desdeB9))}${cartelInvB9(hh)}</div>`;
   return h.replace('<div class="envoltura"><style>.tf9',cart+'<div class="envoltura"><style>.tf9'); };
+
+/* José 15-12: EVOLUCIÓN DE MIS INVERSIONES — cada vez que se guardan precios queda la fecha, el total y el precio de cada valor.
+   Aquí se ve la evolución en conjunto y una comparativa valor por valor entre dos fechas. */
+let evoA_B10="", evoB_B10="", evoVer_B10="total";
+function pctB10(a,b){ return a>0?((b/a-1)*100):null; }
+function difB10(x,pc){ if(x===null||isNaN(x)) return `<td class="n suave">—</td>`; const cl=Math.abs(x)<0.005?"":x>0?"mas":"menos"; return `<td class="n ${cl}">${Math.abs(x)<0.005?"—":(x>0?"+":"−")+(pc?Math.abs(x).toFixed(2).replace(".",",")+" %":eur(Math.abs(x)))}</td>`; }
+function cajaEvoB10(){ const L=((D.patri&&D.patri.valInv)||[]).slice().sort((a,b)=>a.f<b.f?-1:1), ab=!!abiertoB3["caja:evo"];
+  if(!L.length) return "";
+  const conD=L.filter(e=>e.d&&Object.keys(e.d).length), ult=L[L.length-1];
+  if(!evoB_B10||!L.find(e=>e.f===evoB_B10)) evoB_B10=ult.f; if(!evoA_B10||!L.find(e=>e.f===evoA_B10)) evoA_B10=L[0].f;
+  const opt=s=>L.map(e=>`<option value="${e.f}" ${e.f===s?"selected":""}>${fmtF(e.f)}${e.d?"":" (solo total)"}</option>`).join("");
+  let cuerpo="";
+  if(ab){
+    /* 1) evolución en conjunto */
+    let ev=`<div style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 10px"><button class="btn${evoVer_B10==="total"?"":" claro"}" onclick="evoVer_B10='total';pintar()">Ver el total</button><button class="btn${evoVer_B10==="valores"?"":" claro"}" onclick="evoVer_B10='valores';pintar()">Ver cada valor</button></div>`;
+    if(evoVer_B10==="total"){ let fil="", ant=null; L.forEach(e=>{ fil+=`<tr><td>${fmtF(e.f)}</td><td class="n"><b>${eur(e.v)}</b></td>${difB10(ant===null?null:e.v-ant)}${difB10(ant===null?null:pctB10(ant,e.v),1)}<td class="suave">${esc(e.n||"")}</td></tr>`; ant=e.v; });
+      ev+=`<div class="envoltura"><table class="tabla tf9"><tr><th>Fecha</th><th>Valor total</th><th>Cambio</th><th>%</th><th>Nota</th></tr>${fil}</table></div>`; }
+    else { const F=conD.slice(-8); if(!F.length) ev+=`<div class="vacio">Aún no hay precios de cada valor guardados. Se guardan desde la próxima vez que pongas o se actualicen los precios.</div>`;
+      else { const act=[...new Set(F.flatMap(e=>Object.keys(e.d)))].sort();
+        let fil=act.map(a=>`<tr><td>${esc(a)}</td>${F.map(e=>{ const x=e.d[a]; return `<td class="n">${x?eur(x.p*x.t):"—"}<br><small class="suave">${x?String(x.p).replace(".",","):""}</small></td>`; }).join("")}</tr>`).join("");
+        fil+=`<tr style="background:#bfdbfe;font-weight:800"><td>Total</td>${F.map(e=>`<td class="n">${eur(e.v)}</td>`).join("")}</tr>`;
+        ev+=`<div class="envoltura"><table class="tabla tf9"><tr><th>Valor</th>${F.map(e=>`<th>${fmtF(e.f)}</th>`).join("")}</tr>${fil}</table></div><p class="suave" style="margin:6px 0 0">Arriba el valor que tenías de cada uno; debajo, en pequeño, su precio ese día. Salen las últimas 8 fechas.</p>`; } }
+    /* 2) comparativa entre dos fechas */
+    const A=L.find(e=>e.f===evoA_B10), B=L.find(e=>e.f===evoB_B10);
+    let cmp=`<div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin:8px 0 12px"><label>Desde <select onchange="evoA_B10=this.value;pintar()">${opt(evoA_B10)}</select></label><label>Hasta <select onchange="evoB_B10=this.value;pintar()">${opt(evoB_B10)}</select></label></div>`;
+    if(A.d&&B.d){ const act=[...new Set(Object.keys(A.d).concat(Object.keys(B.d)))].sort(); let fil="";
+      act.forEach(a=>{ const x=A.d[a], y=B.d[a], va=x?x.p*x.t:0, vb=y?y.p*y.t:0;
+        fil+=`<tr><td>${esc(a)}</td><td class="n">${x?String(x.p).replace(".",","):"—"}</td><td class="n">${y?String(y.p).replace(".",","):"—"}</td>${difB10(x&&y?pctB10(x.p,y.p):null,1)}<td class="n">${eur(va)}</td><td class="n">${eur(vb)}</td>${difB10(vb-va)}</tr>`; });
+      fil+=`<tr style="background:#bfdbfe;font-weight:800;font-size:1.05em"><td>Total</td><td></td><td></td>${difB10(pctB10(A.v,B.v),1)}<td class="n">${eur(A.v)}</td><td class="n">${eur(B.v)}</td>${difB10(B.v-A.v)}</tr>`;
+      cmp+=`<div class="envoltura"><table class="tabla tf9"><tr><th>Valor</th><th>Precio ${fmtF(A.f)}</th><th>Precio ${fmtF(B.f)}</th><th>% precio</th><th>Valor ${fmtF(A.f)}</th><th>Valor ${fmtF(B.f)}</th><th>Diferencia</th></tr>${fil}</table></div>
+      <p class="suave" style="margin:6px 0 0">«% precio» es lo que ha subido o bajado cada valor. La diferencia en euros incluye también lo que hayas comprado o vendido entre las dos fechas.</p>`; }
+    else { cmp+=`<div class="envoltura"><table class="tabla tf9"><tr><th></th><th>${fmtF(A.f)}</th><th>${fmtF(B.f)}</th><th>Diferencia</th><th>%</th></tr><tr style="background:#bfdbfe;font-weight:800"><td>Total</td><td class="n">${eur(A.v)}</td><td class="n">${eur(B.v)}</td>${difB10(B.v-A.v)}${difB10(pctB10(A.v,B.v),1)}</tr></table></div>
+      <p class="suave" style="margin:6px 0 0">En alguna de las dos fechas solo está guardado el total; valor por valor saldrá en las fechas nuevas.</p>`; }
+    cuerpo=`<h3 style="margin:14px 0 4px">Evolución</h3>${ev}<h3 style="margin:22px 0 4px">Comparar dos fechas</h3>${cmp}`;
+  }
+  return `<div class="tarjeta"><div class="tcab" style="display:flex;justify-content:space-between;align-items:center;gap:12px"><div><h2>📈 Evolución de mis inversiones</h2><div class="sub">${L.length} fechas guardadas · último valor ${eur(ult.v)} del ${fmtF(ult.f)}</div></div>
+    <button class="btn" onclick="togB3('caja:evo')" style="white-space:nowrap">${ab?"▴ cerrar":"▾ abrir"}</button></div>${cuerpo}</div>`; }
+const patrimonio_B10=patrimonioB5; patrimonioB5=function(){ patrimonio_B10.apply(this,arguments); try{ if(D.patri) V.insertAdjacentHTML("beforeend",cajaEvoB10()); }catch(e){ console.error(e); } };
+
+/* José 15-12: METAS DE AHORRO. El dinero apartado sigue siendo suyo: cuenta en el patrimonio como «AHORRO (metas)».
+   Ahorro, Viajes e Imprevistos: 200 € cada una, el día 2 de cada mes desde enero de 2027, desde Ibercaja. */
+function metasTotB11(d){ return Math.round((D.metas||[]).reduce((s,m)=>s+(m.aportes||[]).filter(a=>!d||a.f<=d).reduce((t,a)=>t+a.imp,0),0)*100)/100; }
+function metasCreaB11(){ if(!D||!Array.isArray(D.metas)||D._metas1512) return; const t=Date.now();
+  [["Ahorro"],["Viajes"],["Imprevistos"]].forEach(([n],i)=>{ if(!D.metas.some(m=>m.nombre===n)) D.metas.push({id:"meta-"+n.toLowerCase(),nombre:n,objetivo:2400,ahorrado:0,aportes:[],auto:{imp:200,dia:2,desde:"2027-01",cuenta:"ibercaja"}}); });
+  D._metas1512=1; D._modCfg=t; guardar(); }
+function metasAutoB11(){ if(!D||!Array.isArray(D.metas)) return; const hoy=hoyISO(); let c=false;
+  D.metas.forEach(m=>{ const a=m.auto; if(!a||!(a.imp>0)) return; m.aportes=m.aportes||[]; let ym=a.desde;
+    for(let k=0;k<240&&ym<=mesDe(hoy);k++){ const f=ym+"-"+String(a.dia).padStart(2,"0");
+      if(f<=hoy&&!m.aportes.some(x=>x.auto===ym)){ m.aportes.push({f,imp:a.imp,cuenta:a.cuenta,auto:ym}); m.ahorrado=Math.round(((+m.ahorrado||0)+a.imp)*100)/100; c=true; }
+      const [y,mm]=ym.split("-").map(Number); ym=mm===12?(y+1)+"-01":y+"-"+String(mm+1).padStart(2,"0"); } });
+  if(c){ D._modCfg=Date.now(); guardar(); } }
+const pintar_B11=pintar; pintar=function(){ try{ metasCreaB11(); metasAutoB11(); }catch(e){ console.error(e); } return pintar_B11.apply(this,arguments); };
+/* consulta entre fechas: cada cuenta sin lo apartado hasta esa fecha, y el ahorro en su propia línea */
+const cuentaEn_B11=cuentaEnB9; cuentaEnB9=function(id,d){ return cuentaEn_B11(id,d)-(D.metas||[]).reduce((s,m)=>s+(m.aportes||[]).filter(a=>a.cuenta===id&&a.f<=d).reduce((t,a)=>t+a.imp,0),0); };
+const patriEn_B11=patriEnB9; patriEnB9=function(d){ const r=patriEn_B11(d), v=metasTotB11(d); if(!v&&!metasTotB11()) return r;
+  const i=r.F.filter(f=>f.g==="Dinero").length; r.F.splice(i,0,{k:"ahorro",g:"Dinero",n:"🐷 AHORRO (metas)",v}); r.sin=Math.round((r.sin+v)*100)/100; r.con=Math.round((r.con+v)*100)/100; return r; };
 
 /* ===== AGENDA (José 13-12): hoy a la vista, botón «Próximos 7 días» (rojo si hay algo, verde si no)
    a pantalla completa, horas, aviso con pitido y cartel, y botón para pasar la cita al Calendario de Google.
@@ -1459,7 +1517,7 @@ async function preciosB6(api,forzar){
     if(ant>0&&Math.abs(p/ant-1)>0.4){ raros.push(c.activo); return; }
     const o=D.patri.cartera.find(x=>x.activo===c.activo); if(o) o.precio=p; else { D.patri.preciosExtra=D.patri.preciosExtra||{}; D.patri.preciosExtra[c.activo]=p; } n++; });
   if(!n&&!raros.length) return;
-  D.patri.preciosDia=hoy; D.patri.preciosRaros=raros; guardar(); if(typeof pintar==="function") pintar(); }
+  D.patri.preciosDia=hoy; D.patri.preciosRaros=raros; if(n){ D.patri.fechaPrecios=hoy; try{ if(typeof semillaB9==="function") semillaB9(); }catch(e){} } guardar(); if(typeof pintar==="function") pintar(); }
 
 /* José 13-12: el móvil solo con 4 cosas: Entradas del mes, Salidas del mes, Agenda y Movimientos */
 function sencilloB6b(){
