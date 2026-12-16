@@ -1459,6 +1459,16 @@ document.addEventListener("pointerdown",()=>{ try{ if(!AG.ctx){ AG.ctx=new (wind
 #ag-cartel .ag-ico{font-size:60px}#ag-cartel .ag-ch{font-size:40px;font-weight:900;color:#dc2626}#ag-cartel .ag-ct{font-size:28px;font-weight:700;margin:10px 0 20px}#ag-cartel .ag-visto{font-size:21px;padding:12px 26px;margin:6px}
 @media (max-width:700px){#ag-pant .ag-cuerpo{grid-template-columns:1fr;padding:10px 12px}#ag-pant{font-size:18px}.ag-l{font-size:16px}}`; document.head.appendChild(st); })();
 
+/* José 16-12: debajo de la agenda, SIEMPRE una línea con el PRÓXIMO evento (aunque falte un mes) */
+AG.proximo=()=>{ const h=hoyISO(); return AG.lista().filter(n=>!n.hecha&&n.fecha>h).sort(AG.orden)[0]||null; };
+AG.lineaProximo=()=>{ const n=AG.proximo(); if(!n) return `<div class="ag-prox suave">⏭ Próximo: nada apuntado</div>`;
+  const d=Math.round((new Date(n.fecha+"T12:00:00")-new Date(hoyISO()+"T12:00:00"))/864e5);
+  const cuando=d===1?"mañana":`dentro de ${d} días`;
+  return `<div class="ag-prox">⏭ <b>Próximo:</b> ${esc(n.texto)} · ${AG.nomDia(n.fecha)}${n.hora?` a las ${n.hora}`:""} · <b>${cuando}</b></div>`; };
+AG.ponerProximo=()=>{ try{ document.querySelectorAll(".ag-bots").forEach(b=>{ const t=b.closest(".tarjeta"); if(!t) return; const v=t.querySelector(".ag-prox"), nuevo=AG.lineaProximo();
+    if(v){ if(v.outerHTML!==nuevo) v.outerHTML=nuevo; } else t.insertAdjacentHTML("beforeend",nuevo); }); }catch(e){} };
+(function(){ const st=document.createElement("style"); st.textContent=".ag-prox{margin-top:10px;padding:8px 10px;border-radius:10px;background:#eef2ff;color:#3730a3;font-size:.95em}.ag-prox.suave{background:transparent;color:#888}"; document.head.appendChild(st);
+  let tm=null; new MutationObserver(()=>{ clearTimeout(tm); tm=setTimeout(AG.ponerProximo,60); }).observe(document.documentElement,{childList:true,subtree:true}); })();
 /* ===== 13-12 BLOQUE 6 (José): MÓVIL «de viaje» + PRECIOS AUTOMÁTICOS ===== */
 /* Móvil: una sola pantalla: saldos, lo de hoy, el mes, últimos apuntes. Lo demás en «Ver gráficas y todo». */
 function sencilloB6(){
@@ -1599,7 +1609,7 @@ notasHoyB2=AG.hoyNotas; notaB2=AG.nota; hechaB2=AG.hecha; agendaTodaB2=AG.toda;
 
 cargar(); migrarB1(); editar=editarB1; pintar();
 let eraEstrecho=estrecho(); addEventListener("resize",()=>{ if(estrecho()!==eraEstrecho){ eraEstrecho=estrecho(); if(!dlg.open) pintar(); } });
-if ("serviceWorker" in navigator && location.protocol==="https:") { navigator.serviceWorker.register("sw.js"); (function(){ /* 16-12: se actualiza sola si hay versión nueva */ const VER="cuentas-papa-v50"; if(VER.indexOf("__")===0) return; const mira=()=>{ if(document.querySelector("dialog[open]")) return; fetch("sw.js?"+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{ const v=(t.match(/cuentas-[a-z]+-v\d+/)||[])[0]; if(v&&v!==VER&&sessionStorage.getItem("recargaVer")!==v){ sessionStorage.setItem("recargaVer",v); location.reload(); } }).catch(()=>{}); }; setTimeout(mira,1500); document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") mira(); }); })(); }
+if ("serviceWorker" in navigator && location.protocol==="https:") { navigator.serviceWorker.register("sw.js"); (function(){ /* 16-12: se actualiza sola si hay versión nueva */ const VER="cuentas-papa-v51"; if(VER.indexOf("__")===0) return; const mira=()=>{ if(document.querySelector("dialog[open]")) return; fetch("sw.js?"+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{ const v=(t.match(/cuentas-[a-z]+-v\d+/)||[])[0]; if(v&&v!==VER&&sessionStorage.getItem("recargaVer")!==v){ sessionStorage.setItem("recargaVer",v); location.reload(); } }).catch(()=>{}); }; setTimeout(mira,1500); document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") mira(); }); })(); }
 </script>
 <script>/* José 12-12: ENTER en una ventana GUARDA (antes no dejaba salir) */
 document.addEventListener("keydown",e=>{ if(e.key!=="Enter"||e.isComposing) return; const el=e.target, d=el&&el.closest&&el.closest("dialog"); if(!d) return;
