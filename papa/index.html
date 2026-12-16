@@ -1669,6 +1669,7 @@ async function traerTodoNube(){ if(ocupado) return; ocupado=true; marcar("…tra
     aviso("📥 Hecho: este aparato tiene ya lo mismo que la nube ("+D.movs.length+" apuntes)");
   }catch(e){ marcar("⚠️ "+e.message); aviso("⚠️ No se pudo traer: "+e.message); } finally{ ocupado=false; } }
 window.traerTodoNube=traerTodoNube;
+try{ if(!MOVIL) localStorage.setItem("gcal-u","1"); }catch(e){}
 async function sincronizar(callado){ if(ocupado) return; ocupado=true; fileId=null; marcar("…sincronizando");
   try{ if(!token||ahora()>=caduca) await pedirToken(); localStorage.setItem(K_ON,"1");
     const remoto=await bajar(), j=localStorage.getItem(K_ULT)?juntar(D,remoto):primera(D,remoto), cambia=JSON.stringify(j)!==JSON.stringify(D);
