@@ -792,6 +792,12 @@ function editarB1(id){
 function sumaImp(s){ s=String(s||"").replace(/\s/g,"").replace(/€/g,""); if(!s) return NaN; let tot=0; for(const p of s.split("+")){ if(!p) continue; let q=p; if(q.includes(",")) q=q.replace(/\./g,"").replace(",","."); const n=parseFloat(q); if(isNaN(n)||!/^-?[\d.]+$/.test(q)) return NaN; tot+=n; } return Math.round(tot*100)/100; }
 function sumaVer(el){ const d=document.getElementById("mis"); if(!d) return; if(!/\+/.test(el.value)){ d.textContent=""; return; } const v=sumaImp(el.value); d.textContent= isNaN(v)?"No se entiende la suma":"Total: "+v.toLocaleString("es-ES",{minimumFractionDigits:2,maximumFractionDigits:2})+" €"; }
 
+/* José 16-12: en su Edge no sale la pregunta del navegador; todos los «Borrar» piden un segundo toque dentro de la app */
+(function(){ const c0=window.confirm.bind(window); let ok2=false; window.confirm=function(msg){ if(ok2){ ok2=false; return true; } return c0(msg); };
+ document.addEventListener("click",function(e){ const b=e.target.closest&&e.target.closest('button[value="borrar"]'); if(!b) return;
+  if(b.dataset.seguro!=="1"){ e.preventDefault(); e.stopPropagation(); b.dataset.seguro="1"; b.dataset.txt=b.textContent; b.textContent="¿Seguro? Pulsa otra vez para borrar"; b.style.fontWeight="800";
+    setTimeout(()=>{ if(b.isConnected&&b.dataset.seguro==="1"){ b.dataset.seguro=""; b.textContent=b.dataset.txt; b.style.fontWeight=""; } },6000); return; }
+  ok2=true; setTimeout(()=>{ ok2=false; },1500); },true); })();
 /* ===== BLOQUE 2 (José 13-12): PANEL DE SALDOS — solo totales + caja «Hoy» (agenda y avisos) ===== */
 function patriTotalB2(){ const P=D.patri; if(!P) return null;
   const valor=P.cartera.reduce((s,a)=>s+a.titulos*a.precio,0), dinero=saldoTotal()+metasTotB11();
