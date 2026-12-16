@@ -1414,7 +1414,7 @@ AG.google=id=>{ const n=AG.lista().find(x=>x.id===id); if(!n) return; const f=n.
   if(n.hora){ const [hh,mm]=n.hora.split(":"), fin=new Date(n.fecha+"T"+n.hora+":00"); fin.setHours(fin.getHours()+1);
     const p=x=>String(x).padStart(2,"0"), f2=fin.getFullYear()+p(fin.getMonth()+1)+p(fin.getDate())+"T"+p(fin.getHours())+p(fin.getMinutes())+"00"; dates=f+"T"+hh+mm+"00/"+f2; }
   else dates=f+"/"+AG.dia(n.fecha,1).replace(/-/g,"");
-  window.open("https://calendar.google.com/calendar/render?action=TEMPLATE&text="+encodeURIComponent(n.texto)+"&dates="+dates+"&ctz=Europe/Madrid&details="+encodeURIComponent("Apuntado en mi agenda de cuentas"),"_blank"); };
+  window.open("https://calendar.google.com/calendar/"+(MOVIL?"render?action=TEMPLATE&":"u/1/r/eventedit?")+"text="+encodeURIComponent(n.texto)+"&dates="+dates+"&ctz=Europe/Madrid&details="+encodeURIComponent("Apuntado en mi agenda de cuentas"),"_blank"); };
 AG.ofrecerGoogle=n=>{ setTimeout(()=>{ abrir(`<button class="x" value="x">×</button><h2>✅ Nota guardada</h2><p>${n.hora?`<b>${fmtF(n.fecha)} a las ${n.hora}</b>`:`<b>${fmtF(n.fecha)}</b>`} · ${esc(n.texto)}</p>
     <p class="suave">Si quieres que el MÓVIL te avise aunque la app esté cerrada, pásala al Calendario de Google: se abre con la cita rellena y solo pulsas «Guardar».</p>
     <button type="button" class="btn ancho" onclick="AG.google('${n.id}')">🔔 Pasar al Calendario de Google</button>`,()=>{}); },50); };
@@ -1669,7 +1669,7 @@ async function traerTodoNube(){ if(ocupado) return; ocupado=true; marcar("…tra
     aviso("📥 Hecho: este aparato tiene ya lo mismo que la nube ("+D.movs.length+" apuntes)");
   }catch(e){ marcar("⚠️ "+e.message); aviso("⚠️ No se pudo traer: "+e.message); } finally{ ocupado=false; } }
 window.traerTodoNube=traerTodoNube;
-async function sincronizar(callado){ if(ocupado) return; ocupado=true; marcar("…sincronizando");
+async function sincronizar(callado){ if(ocupado) return; ocupado=true; fileId=null; marcar("…sincronizando");
   try{ if(!token||ahora()>=caduca) await pedirToken(); localStorage.setItem(K_ON,"1");
     const remoto=await bajar(), j=localStorage.getItem(K_ULT)?juntar(D,remoto):primera(D,remoto), cambia=JSON.stringify(j)!==JSON.stringify(D);
     if(cambia){ D=j; guardarOrig(); foto=fotoDe(D); }
