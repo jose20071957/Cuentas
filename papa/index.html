@@ -537,6 +537,7 @@ function mas(){
      <button class="btn ancho" onclick="nuevaMeta()">+ Nueva meta</button></div>
   </div>
   <div class="rej dos">
+   <div class="tarjeta"><h2>📥 Traer todo de la nube</h2><p class="suave">Deja este aparato IGUAL que lo último que subió el ordenador. Lo que hubiera aquí se sustituye.</p><button class="btn ancho" onclick="if(this.dataset.s!==&quot;1&quot;){this.dataset.s=&quot;1&quot;;this.textContent=&quot;¿Seguro? Pulsa otra vez&quot;;setTimeout(()=>{this.dataset.s=&quot;&quot;;this.textContent=&quot;📥 Traer todo de la nube&quot;;},6000);return;} this.dataset.s=&quot;&quot;; traerTodoNube();">📥 Traer todo de la nube</button></div>
    <div class="tarjeta"><h2>💾 Copia de seguridad</h2><p class="suave">Tus datos solo están en este aparato. Si borras la app o cambias de móvil, se pierden. Haz una copia de vez en cuando y guárdala donde quieras (correo, Drive, WhatsApp a ti mismo…). Con la misma copia puedes pasar tus datos del móvil al ordenador.</p>
      <p>${D.ultimaCopia?"Última copia: "+new Date(D.ultimaCopia).toLocaleDateString("es-ES"):"Aún no has hecho ninguna copia."}</p>
      <button class="btn ancho" onclick="copia()">Hacer copia de seguridad</button>
@@ -1661,6 +1662,13 @@ async function subir(datos){ const cuerpo=JSON.stringify(datos), id=await buscar
   const lim="xx"+ahora(), meta={name:ARCH,mimeType:"application/json"};
   const r=await api("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id",{method:"POST",headers:{"Content-Type":"multipart/related; boundary="+lim},body:`--${lim}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(meta)}\r\n--${lim}\r\nContent-Type: application/json\r\n\r\n${cuerpo}\r\n--${lim}--`});
   fileId=(await r.json()).id; }
+async function traerTodoNube(){ if(ocupado) return; ocupado=true; marcar("…trayendo de la nube");
+  try{ if(!token||ahora()>=caduca) await pedirToken(); localStorage.setItem(K_ON,"1"); fileId=null;
+    const remoto=await bajar(); if(!remoto||!Array.isArray(remoto.movs)||!remoto.movs.length) throw new Error("En la nube no hay datos");
+    D=remoto; guardarOrig(); foto=fotoDe(D); cfgFoto=cfgH(D); localStorage.setItem(K_ULT,String(ahora())); marcar(); if(typeof pintar==="function") pintar();
+    aviso("📥 Hecho: este aparato tiene ya lo mismo que la nube ("+D.movs.length+" apuntes)");
+  }catch(e){ marcar("⚠️ "+e.message); aviso("⚠️ No se pudo traer: "+e.message); } finally{ ocupado=false; } }
+window.traerTodoNube=traerTodoNube;
 async function sincronizar(callado){ if(ocupado) return; ocupado=true; marcar("…sincronizando");
   try{ if(!token||ahora()>=caduca) await pedirToken(); localStorage.setItem(K_ON,"1");
     const remoto=await bajar(), j=localStorage.getItem(K_ULT)?juntar(D,remoto):primera(D,remoto), cambia=JSON.stringify(j)!==JSON.stringify(D);
