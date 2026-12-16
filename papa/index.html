@@ -734,7 +734,7 @@ function editarB1(id){
   const conceptos=c=>[...new Set(D.movs.filter(x=>x.categoria===c&&x.concepto).map(x=>x.concepto.trim()))].sort((a,b)=>a.localeCompare(b,"es"));
   const valores=()=>[...new Set(D.movs.filter(x=>x.categoria==="Inversión"&&x.activo).map(x=>x.activo))].sort((a,b)=>a.localeCompare(b,"es"));
   const cur={importe:m?m.importe:"",fecha:fIni,nota:(m&&m.nota)||""};
-  const imp=()=>`<label>Importe (€)</label><input id="mi" type="number" inputmode="decimal" min="0.01" step="0.01" value="${cur.importe}" required>`;
+  const imp=()=>`<label>Importe (€) · puedes sumar: 12,50+8,30+4</label><input id="mi" type="text" autocomplete="off" value="${String(cur.importe).replace(".",",")}" oninput="sumaVer(this)" required><div id="mis" style="font-weight:700;color:#4338ca;margin-top:4px"></div>`;
   const pie=()=>`<label>Nota (opcional)</label><input id="mn2" value="${esc(cur.nota)}"><label>Fecha</label><input id="mf" type="date" value="${cur.fecha}" required>`;
   function cuerpo(){
     if(modo==="traspaso") return imp()+`<label>Desde</label><select id="mde">${optCuentas(m&&m.tras?m.cuenta:"ibercaja")}</select>
@@ -756,7 +756,7 @@ function editarB1(id){
     <div id="cuerpoB1">${cuerpo()}</div>
     <button class="btn ancho" value="ok">Guardar apunte</button>${id?`<button class="btn rojo ancho" value="borrar" formnovalidate>Borrar</button>`:""}`,
    v=>{ if(v==="borrar"){ if(confirm("¿Borrar este apunte?")) D.movs=D.movs.filter(x=>x.id!==m.id&&!(m.tras&&x.tras===m.tras)); guardar(); pintar(); return; }
-     const importe=Math.round(+val("mi")*100)/100, f=val("mf"), nota=val("mn2").trim();
+     const IMP=sumaImp(val("mi")); if(!(IMP>0)){ alert("El importe no se entiende. Escríbelo así: 12,50+8,30+4"); return; } const importe=Math.round(IMP*100)/100, f=val("mf"), nota=val("mn2").trim();
      const limpia=x=>["persona","devuelve","inmueble","activo","titulos","precio","comision","nota","tras"].forEach(k=>delete x[k]);
      if(modo==="traspaso"){ const de=val("mde"), ha=val("mha"); if(de===ha){ alert("«Desde» y «Hacia» son la misma cuenta: no se ha guardado."); return; }
        let g=(m&&m.tras)?m:null, i=(m&&m.tras)?par:null; const tid=(m&&m.tras)||uid();
@@ -787,6 +787,10 @@ function editarB1(id){
   document.querySelectorAll(".tipo4 .btn").forEach(b=>b.onclick=()=>{ leer(); modo=b.dataset.k; document.querySelectorAll(".tipo4 .btn").forEach(z=>z.className="btn"+(z.dataset.k===modo?"":" claro")); caja.innerHTML=cuerpo(); enlazar(); });
   enlazar(); setTimeout(()=>{ const e=document.getElementById("mi"); if(e) e.focus(); },60);
 }
+
+/* José 16-12: el importe admite sumas (igual que la app de casa) */
+function sumaImp(s){ s=String(s||"").replace(/\s/g,"").replace(/€/g,""); if(!s) return NaN; let tot=0; for(const p of s.split("+")){ if(!p) continue; let q=p; if(q.includes(",")) q=q.replace(/\./g,"").replace(",","."); const n=parseFloat(q); if(isNaN(n)||!/^-?[\d.]+$/.test(q)) return NaN; tot+=n; } return Math.round(tot*100)/100; }
+function sumaVer(el){ const d=document.getElementById("mis"); if(!d) return; if(!/\+/.test(el.value)){ d.textContent=""; return; } const v=sumaImp(el.value); d.textContent= isNaN(v)?"No se entiende la suma":"Total: "+v.toLocaleString("es-ES",{minimumFractionDigits:2,maximumFractionDigits:2})+" €"; }
 
 /* ===== BLOQUE 2 (José 13-12): PANEL DE SALDOS — solo totales + caja «Hoy» (agenda y avisos) ===== */
 function patriTotalB2(){ const P=D.patri; if(!P) return null;
