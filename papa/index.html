@@ -562,7 +562,7 @@ function recuperar(file){ if(!file) return; const r=new FileReader();
   r.readAsText(file); }
 function csv(){ const qq=s=>`"${String(s??"").replace(/"/g,'""')}"`; const filas=[["Fecha","Tipo","Importe","Categoría","Concepto","Nota","Cuenta"].join(";")].concat(D.movs.slice().sort((a,b)=>a.fecha.localeCompare(b.fecha)).map(m=>[fmtF(m.fecha),m.tipo,String(m.importe).replace(".",","),qq(m.categoria),qq(m.concepto),qq(m.nota),qq((D.cuentas.find(c=>c.id===m.cuenta)||{}).nombre)].join(";"))); descargar(`movimientos-papa-${hoyISO()}.csv`,"﻿"+filas.join("\r\n"),"text/csv"); }
 function editCuenta(id){ const c=id?D.cuentas.find(x=>x.id===id):{nombre:"",inicial:0}; abrir(`<button class="x" value="x">×</button><h2>${id?"Cambiar cuenta":"Nueva cuenta"}</h2><label>Nombre (por ejemplo: Banco, Efectivo, Hucha)</label><input id="cn" value="${esc(c.nombre)}" required><label>Dinero que había al empezar (€)</label><input id="ci" type="number" inputmode="decimal" step="0.01" value="${c.inicial||0}"><button class="btn ancho" value="ok">Guardar</button>${id&&D.cuentas.length>1?`<button class="btn rojo ancho" value="borrar" formnovalidate>Quitar esta cuenta</button>`:""}`, v=>{ if(v==="borrar"){ if(D.movs.some(m=>m.cuenta===id)){alert("Esta cuenta tiene movimientos: no se puede quitar.");return;} D.cuentas=D.cuentas.filter(x=>x.id!==id);} else { c.nombre=val("cn"); c.inicial=+val("ci")||0; if(!id){c.id=uid();D.cuentas.push(c);} } guardar(); pintar(); }); }
-function borrarTodo(){ if(confirm("¿Seguro? Se borra TODO lo apuntado en este aparato.") && confirm("Última pregunta: ¿has hecho la copia de seguridad? Pulsa Aceptar para borrar.")){ D=JSON.parse(JSON.stringify(INICIAL)); D.catInfo={}; guardar(); ir("panel"); } }
+function borrarTodo(){ if(confirm("¿Seguro? Se borra TODO lo apuntado en este aparato.") && confirm("Última pregunta: ¿has hecho la copia de seguridad? Pulsa Aceptar para borrar.")){ D=JSON.parse(JSON.stringify(INICIAL)); D.catInfo={}; guardar(); location.reload(); } }
 
 /* ---------- Categorías ---------- */
 function gestionarCategorias(){
@@ -1632,7 +1632,7 @@ window.guardar=guardar=function(){ try{
 /* juntar dos versiones */
 function juntar(a,b){ if(!b) return a; if(!a) return b;
   const borr=Object.assign({},b._borr||{},a._borr||{}); Object.keys(b._borr||{}).forEach(k=>{ borr[k]=Math.max(+borr[k]||0,+(b._borr[k])||0); });
-  const nuevo=(+a._modCfg||0)>=(+b._modCfg||0)?a:b, viejo=nuevo===a?b:a;
+  const va=!(a.movs&&a.movs.length), vb=!(b.movs&&b.movs.length), nuevo=va&&!vb?b:vb&&!va?a:((+a._modCfg||0)>=(+b._modCfg||0)?a:b), viejo=nuevo===a?b:a;
   const r=JSON.parse(JSON.stringify(nuevo)), mv={};
   (viejo.movs||[]).concat(nuevo.movs||[]).forEach(m=>{ const y=mv[m.id]; if(!y||(+m._t||+m.creado||0)>=(+y._t||+y.creado||0)) mv[m.id]=m; });
   r.movs=Object.values(mv).filter(m=>{ const t=borr[m.id]; return !t||(+m._t||0)>t; });
