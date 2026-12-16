@@ -540,7 +540,7 @@ AG.google=id=>{ const n=AG.lista().find(x=>x.id===id); if(!n) return; const f=n.
   if(n.hora){ const [hh,mm]=n.hora.split(":"), fin=new Date(n.fecha+"T"+n.hora+":00"); fin.setHours(fin.getHours()+1);
     const p=x=>String(x).padStart(2,"0"), f2=fin.getFullYear()+p(fin.getMonth()+1)+p(fin.getDate())+"T"+p(fin.getHours())+p(fin.getMinutes())+"00"; dates=f+"T"+hh+mm+"00/"+f2; }
   else dates=f+"/"+AG.dia(n.fecha,1).replace(/-/g,"");
-  window.open("https://calendar.google.com/calendar/render?action=TEMPLATE&text="+encodeURIComponent(n.texto)+"&dates="+dates+"&ctz=Europe/Madrid&details="+encodeURIComponent("Apuntado en mi agenda de cuentas"),"_blank"); };
+  window.open("https://calendar.google.com/calendar/"+(localStorage.getItem("gcal-u")?"u/"+localStorage.getItem("gcal-u")+"/r/eventedit?":"render?action=TEMPLATE&")+"text="+encodeURIComponent(n.texto)+"&dates="+dates+"&ctz=Europe/Madrid&details="+encodeURIComponent("Apuntado en mi agenda de cuentas"),"_blank"); };
 AG.ofrecerGoogle=n=>{ setTimeout(()=>{ abrir(`<button class="x" value="x">×</button><h2>✅ Nota guardada</h2><p>${n.hora?`<b>${fmtF(n.fecha)} a las ${n.hora}</b>`:`<b>${fmtF(n.fecha)}</b>`} · ${esc(n.texto)}</p>
     <p class="suave">Si quieres que el MÓVIL te avise aunque la app esté cerrada, pásala al Calendario de Google: se abre con la cita rellena y solo pulsas «Guardar».</p>
     <button type="button" class="btn ancho" onclick="AG.google('${n.id}')">🔔 Pasar al Calendario de Google</button>`,()=>{}); },50); };
