@@ -1607,9 +1607,45 @@ setTimeout(()=>{ try{ plegarPanelB2(); }catch(e){} },0);
 notasHoyB2=AG.hoyNotas; notaB2=AG.nota; hechaB2=AG.hecha; agendaTodaB2=AG.toda;
 (function(){ const st=document.createElement('style'); st.textContent='.ag-vjt{display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;opacity:1!important}.ag-vjt .ag-bots{text-transform:none;letter-spacing:0}'; document.head.appendChild(st); })();
 
+/* ===== José 18-12: «YO DEBO» — dinero que me dejan (p. ej. mamá) y que tengo que devolver o pagar por ella.
+   Entrada «Me dejan (lo debo)» con persona → sube la deuda. Salida «Pago lo que debo» con persona → baja.
+   Ninguna de las dos cuenta como ingreso ni como gasto. El patrimonio resta lo que debo. ===== */
+const DEBO_IN="Me dejan (lo debo)", DEBO_OUT="Pago lo que debo";
+EXCL.push(DEBO_IN,DEBO_OUT);
+ICONOS_BASE[DEBO_IN]="🤝"; ICONOS_BASE[DEBO_OUT]="🤝";
+GRUPOS_B1.gasto.push(["🤝 Lo que debo",[DEBO_OUT]]); GRUPOS_B1.ingreso.push(["🤝 Lo que debo",[DEBO_IN]]);
+function deboCatsB18(){ if(!D||!D.categorias||!D.movs||!D.movs.length) return; let c=false;
+  if(!D.categorias.ingreso.includes(DEBO_IN)){ D.categorias.ingreso.push(DEBO_IN); c=true; }
+  if(!D.categorias.gasto.includes(DEBO_OUT)){ D.categorias.gasto.push(DEBO_OUT); c=true; }
+  D.personas=D.personas||[]; if(!D.personas.includes("Mamá")){ D.personas.push("Mamá"); c=true; }
+  if(c){ D._modCfg=Date.now(); guardar(); } }
+function deboPorB18(d){ const o={}; (D.movs||[]).forEach(m=>{ if(d&&m.fecha>d) return; const p=m.persona||"(sin persona)";
+  if(m.categoria===DEBO_IN&&m.tipo==="ingreso") o[p]=(o[p]||0)+m.importe; else if(m.categoria===DEBO_OUT&&m.tipo==="gasto") o[p]=(o[p]||0)-m.importe; });
+  return Object.entries(o).map(([p,v])=>({p,v:Math.round(v*100)/100})).filter(x=>Math.abs(x.v)>0.005); }
+const deboTotB18=d=>deboPorB18(d).reduce((s,x)=>s+x.v,0);
+/* patrimonio del Panel */
+const patriTot_B18=patriTotalB2; patriTotalB2=function(){ const P=patriTot_B18.apply(this,arguments); if(P){ P.debo=deboTotB18(); P.total-=P.debo; } return P; };
+/* patrimonio entre fechas */
+const patriEn_B18=patriEnB9; patriEnB9=function(d){ const r=patriEn_B18(d), L=deboPorB18(d); if(!L.length&&!deboPorB18().length) return r;
+  let i=r.F.findIndex(f=>f.g==="Inmuebles"); if(i<0) i=r.F.length; const v=-Math.round(L.reduce((s,x)=>s+x.v,0)*100)/100;
+  r.F.splice(i,0,{k:"debo",g:"Yo debo",n:"🤝 Lo que debo"+(L.length?" ("+L.map(x=>x.p).join(", ")+")":""),v}); r.sin=Math.round((r.sin+v)*100)/100; r.con=Math.round((r.con+v)*100)/100; return r; };
+/* pestaña Patrimonio: resta lo que debo y lo enseña en su línea */
+const patriB5_B18=patrimonioB5; patrimonioB5=function(){ const P=D.patri, debo=deboTotB18(); if(!P||Math.abs(debo)<0.005) return patriB5_B18.apply(this,arguments);
+  const f0=+P.casaFalta||0; P.casaFalta=f0+debo; try{ patriB5_B18.apply(this,arguments); } finally { P.casaFalta=f0; }
+  document.querySelectorAll(".b3-f").forEach(r=>{ const s=r.querySelector("span"), b=r.querySelector("b"); if(!s||!b||s.textContent.trim()!=="Falta poner en casa") return;
+    const fila=`<div class="b3-f"><span>🤝 Yo debo</span><b class="menos">−${eur(debo)}</b></div>`;
+    if(f0>0.005){ b.textContent="−"+eur(f0); r.insertAdjacentHTML("afterend",fila); } else r.outerHTML=fila; }); };
+/* caja «Yo debo» en el Panel de saldos, junto a «Me deben» */
+function cajaDeboB18(){ const dos=document.querySelector(".b2-dos"); if(!dos||dos.querySelector(".b18-debo")) return;
+  const L=deboPorB18(), tot=L.reduce((s,x)=>s+x.v,0), hoy=hoyISO();
+  const h=`<div class="tarjeta b2-c b18-debo"><h2>🤝 Yo debo</h2>${L.length?L.map(x=>`<div class="fila"><span>${esc(x.p)}</span><b class="${x.v>0?"menos":""}">${eur(x.v)}</b></div>`).join("")+`<div class="fila b2-tot"><span>Total</span><b class="menos">${eur(tot)}</b></div>`:`<div class="suave">No debo nada a nadie.</div>`}
+    <div class="b2-pie">Para apuntarlo: Entrada «${DEBO_IN}» cuando te dejan dinero; Salida «${DEBO_OUT}» cuando lo pagas. Pon siempre la persona. A ${fmtF(hoy)}.</div></div>`;
+  const md=[...dos.children].find(c=>(c.querySelector("h2")||{}).textContent&&c.querySelector("h2").textContent.includes("Me deben"));
+  if(md) md.insertAdjacentHTML("afterend",h); else dos.insertAdjacentHTML("afterbegin",h); }
+const pintar_B18=pintar; pintar=function(){ try{ deboCatsB18(); }catch(e){} const r=pintar_B18.apply(this,arguments); try{ cajaDeboB18(); plegarPanelB2(); }catch(e){} return r; };
 cargar(); migrarB1(); editar=editarB1; pintar();
 let eraEstrecho=estrecho(); addEventListener("resize",()=>{ if(estrecho()!==eraEstrecho){ eraEstrecho=estrecho(); if(!dlg.open) pintar(); } });
-if ("serviceWorker" in navigator && location.protocol==="https:") { navigator.serviceWorker.register("sw.js"); (function(){ /* 16-12: se actualiza sola si hay versión nueva */ const VER="cuentas-papa-v51"; if(VER.indexOf("__")===0) return; const mira=()=>{ if(document.querySelector("dialog[open]")) return; fetch("sw.js?"+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{ const v=(t.match(/cuentas-[a-z]+-v\d+/)||[])[0]; if(v&&v!==VER&&sessionStorage.getItem("recargaVer")!==v){ sessionStorage.setItem("recargaVer",v); location.reload(); } }).catch(()=>{}); }; setTimeout(mira,1500); document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") mira(); }); })(); }
+if ("serviceWorker" in navigator && location.protocol==="https:") { navigator.serviceWorker.register("sw.js"); (function(){ /* 16-12: se actualiza sola si hay versión nueva */ const VER="cuentas-papa-v52"; if(VER.indexOf("__")===0) return; const mira=()=>{ if(document.querySelector("dialog[open]")) return; fetch("sw.js?"+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{ const v=(t.match(/cuentas-[a-z]+-v\d+/)||[])[0]; if(v&&v!==VER&&sessionStorage.getItem("recargaVer")!==v){ sessionStorage.setItem("recargaVer",v); location.reload(); } }).catch(()=>{}); }; setTimeout(mira,1500); document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") mira(); }); })(); }
 </script>
 <script>/* José 12-12: ENTER en una ventana GUARDA (antes no dejaba salir) */
 document.addEventListener("keydown",e=>{ if(e.key!=="Enter"||e.isComposing) return; const el=e.target, d=el&&el.closest&&el.closest("dialog"); if(!d) return;
