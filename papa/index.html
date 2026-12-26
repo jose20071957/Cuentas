@@ -831,7 +831,7 @@ function panelB2(){
   <div class="tarjeta b2-c"><div class="b2-cab"><h2>📅 Hoy · ${fmtF(hoy)}</h2>${AG.botones()}</div>
     ${lineasHoy.length?lineasHoy.join(""):`<div class="suave" style="padding:6px 0">Nada pendiente para hoy.</div>`}</div>
   <div class="b2-dos">
-   <div class="tarjeta b2-c"><h2>🤝 Me deben</h2>${(()=>{ const L=[...((D.patri&&D.patri.prestamos)||[]).map(x=>({p:x.nombre,debe:pendiente(x),n:x.nota})).filter(x=>x.debe>0.005), ...deudas.map(x=>({p:x.p,debe:x.debe,n:"recibos y cuotas"}))]; return L.length?L.map(x=>`<div class="fila"><span>${esc(x.p)}${x.n?` <small class="suave">· ${esc(x.n)}</small>`:""}</span><b>${eur(x.debe)}</b></div>`).join("")+`<div class="fila b2-tot"><span>Total</span><b>${eur(L.reduce((s,x)=>s+x.debe,0))}</b></div>`:`<div class="suave">Nadie me debe nada.</div>`; })()}
+   <div class="tarjeta b2-c"><h2>🤝 Me deben</h2>${(()=>{ const L=[...((D.patri&&D.patri.prestamos)||[]).map(x=>({p:x.nombre,debe:pendiente(x),n:x.nota})).filter(x=>x.debe>0.005), ...deudas.map(x=>({p:x.p,debe:x.debe,n:"recibos y cuotas",k:"deb:"+x.p}))]; return L.length?L.map(x=>x.k?filaDebeB26(x):`<div class="fila"><span>${esc(x.p)}${x.n?` <small class="suave">· ${esc(x.n)}</small>`:""}</span><b>${eur(x.debe)}</b></div>`).join("")+`<div class="fila b2-tot"><span>Total</span><b>${eur(L.reduce((s,x)=>s+x.debe,0))}</b></div>`:`<div class="suave">Nadie me debe nada.</div>`; })()}
     <div class="b2-pie">Lo que queda por devolver, a ${fmtF(hoy)}.</div></div>
    <div class="tarjeta b2-c"><h2>🏠 Casa · ${nombreMes(ym).split(" ")[0]}</h2>
     <div class="fila"><span>Puesto</span><b>${eur(casa)}</b></div><div class="fila"><span>Me toca</span><b>${eur(CUOTA)}</b></div>
@@ -878,6 +878,27 @@ function apuntesCtaB2(cs,f){
 .ct-caja{margin-top:14px;border-top:1px solid var(--linea);padding-top:10px}.ct-cab{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;margin-bottom:6px}.ct-cab b{font-size:20px}.ct-cab span{font-size:14px;opacity:.65}
 .ct-l{max-height:62vh;overflow:auto}.ct-f{display:grid;grid-template-columns:110px 1fr 130px 140px;gap:12px;align-items:center;padding:10px 6px;border-bottom:1px solid var(--linea);cursor:pointer;font-size:17px}.ct-f:hover{background:var(--panel2)}.ct-f small{display:block;font-size:14px;opacity:.65;font-weight:400}.ct-f b,.ct-s{text-align:right;white-space:nowrap}.ct-t{min-width:0;overflow-wrap:anywhere}
 @media(max-width:700px){.ct-f{grid-template-columns:1fr auto;gap:2px 10px}.ct-d{font-size:14px;opacity:.65;grid-row:1;grid-column:1}.ct-t{grid-row:2;grid-column:1}.ct-f b{grid-row:1;grid-column:2}.ct-s{grid-row:2;grid-column:2;font-size:15px}}`; document.head.appendChild(st); })();
+/* José 26-12: en «Me deben», la cuenta de Alex (y quien tenga cuota o recibos) se abre: solo lo que falta por pagar. Los préstamos se quedan igual */
+function detDebeB26(p){ const r2=v=>Math.round(v*100)/100, hoy=hoyISO(), ym=mesDe(hoy), M=["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+  const cu=D.cuotas.filter(c=>c.persona===p), cargos=[], pagos=[];
+  cu.forEach(c=>{ let x=c.desde; while(x<=ym){ cargos.push({t:"c",f:x+"-01",imp:c.importe,n:(c.texto||c.categoria)+" · "+M[+x.slice(5,7)-1]}); x=sumaMes(x,1); } });
+  D.movs.forEach(m=>{ if(m.tipo==="gasto"&&m.devuelve===p) cargos.push({t:"r",f:m.fecha,imp:m.importe,n:m.concepto||m.categoria,id:m.id,cr:m.creado});
+    else if(m.tipo==="ingreso"&&m.persona===p){ const dv=m.categoria==="Devolución", cq=cu.some(c=>c.categoria===m.categoria); if(dv||cq) pagos.push({t:dv?"r":"c",f:m.fecha,imp:m.importe,n:m.concepto||m.categoria,id:m.id,cr:m.creado,pago:1}); } });
+  const ord=(a,b)=>a.f.localeCompare(b.f)||(a.pago||0)-(b.pago||0)||((+new Date(a.cr||0))-(+new Date(b.cr||0)));
+  cargos.sort(ord); pagos.sort(ord); cargos.forEach(c=>c.falta=c.imp);
+  const cobra=(L,b)=>{ L.forEach(c=>{ const q=Math.min(b,c.falta); c.falta=r2(c.falta-q); b=r2(b-q); }); return b; };
+  const suma=t=>r2(pagos.filter(x=>x.t===t).reduce((s,x)=>s+x.imp,0));
+  let sobra=cobra(cargos.filter(c=>c.t==="c"),suma("c"))+cobra(cargos.filter(c=>c.t==="r"),suma("r")); cobra(cargos,r2(sobra));
+  let sal=0; const T=[...cargos,...pagos].sort(ord); T.forEach(x=>{ sal=r2(sal+(x.pago?-x.imp:x.imp)); x.sal=sal; });
+  return {falta:cargos.filter(c=>c.falta>0.004),todo:T.reverse(),total:sal}; }
+function filaDebeB26(x){ const ab=!!abiertoB3[q(x.k)], cab=`<div class="fila db-a" onclick="togB3('${q(x.k)}')"><span>${ab?"▾":"▸"} ${esc(x.p)} <small class="suave">· ${esc(x.n)}</small></span><b>${eur(x.debe)}</b></div>`;
+  if(!ab) return cab; const d=detDebeB26(x.p);
+  const lin=(o,imp,cl,sub)=>`<div class="db-f${o.id?" db-p":""}"${o.id?` onclick="editar('${o.id}')"`:""}><span>${esc(o.n)}<small>${sub}</small></span><b class="${cl}">${imp}</b></div>`;
+  return cab+`<div class="db-caja"><div class="db-t">Le falta por pagar</div>${d.falta.map(c=>lin(c,eur(c.falta),"menos",(c.t==="c"?"Cuota del mes":"Recibo que adelanté el "+fmtF(c.f))+(c.falta<c.imp-0.004?" · de "+eur(c.imp):""))).join("")}
+    
+    <div class="suave" style="font-size:14px;margin-top:6px">Pulsa un recibo para corregirlo. La cuota del mes la pone la app sola.</div></div>`; }
+(function(){ const st=document.createElement("style"); st.textContent=`.db-a{cursor:pointer}.db-a:hover,.db-p:hover{background:var(--panel2)}.db-caja{margin:2px 0 14px;padding:4px 14px 12px;border-left:4px solid var(--linea)}.db-t{font-weight:700;font-size:16px;margin:12px 0 2px}.db-l{max-height:52vh;overflow:auto}
+.db-f{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 6px;border-bottom:1px solid var(--linea);font-size:17px}.db-p{cursor:pointer}.db-f span{min-width:0;overflow-wrap:anywhere}.db-f small{display:block;font-size:14px;opacity:.65;font-weight:400}.db-f b{white-space:nowrap}`; document.head.appendChild(st); })();
 let cerrAbB2=false;
 /* José 14-12: constancia de las cuentas cerradas (fecha = su último apunte) */
 function cerradasB2(){ const L=(D.cuentas||[]).filter(c=>c.cierre).sort((a,b)=>a.cierre<b.cierre?-1:1); return L.length?`<div class="b2-cerr"><button class="b2-cerrbtn" onclick="cerrAbB2=!cerrAbB2;pintar()">${cerrAbB2?"▴":"▾"} Cuentas cerradas</button>${cerrAbB2?L.map(c=>`<div>${esc(c.nombre)} · ${fmtF(c.cierre)}</div>`).join(""):""}</div>`:""; }
@@ -1662,7 +1683,7 @@ function cajaDeboB18(){ const dos=document.querySelector(".b2-dos"); if(!dos||do
 const pintar_B18=pintar; pintar=function(){ try{ deboCatsB18(); }catch(e){} const r=pintar_B18.apply(this,arguments); try{ cajaDeboB18(); plegarPanelB2(); }catch(e){} return r; };
 cargar(); migrarB1(); editar=editarB1; pintar();
 let eraEstrecho=estrecho(); addEventListener("resize",()=>{ if(estrecho()!==eraEstrecho){ eraEstrecho=estrecho(); if(!dlg.open) pintar(); } });
-if ("serviceWorker" in navigator && location.protocol==="https:") { navigator.serviceWorker.register("sw.js"); (function(){ /* 16-12: se actualiza sola si hay versión nueva */ const VER="cuentas-papa-v55"; if(VER.indexOf("__")===0) return; const mira=()=>{ if(document.querySelector("dialog[open]")) return; fetch("sw.js?"+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{ const v=(t.match(/cuentas-[a-z]+-v\d+/)||[])[0]; if(v&&v!==VER&&sessionStorage.getItem("recargaVer")!==v){ sessionStorage.setItem("recargaVer",v); location.reload(); } }).catch(()=>{}); }; setTimeout(mira,1500); document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") mira(); }); })(); }
+if ("serviceWorker" in navigator && location.protocol==="https:") { navigator.serviceWorker.register("sw.js"); (function(){ /* 16-12: se actualiza sola si hay versión nueva */ const VER="cuentas-papa-v56"; if(VER.indexOf("__")===0) return; const mira=()=>{ if(document.querySelector("dialog[open]")) return; fetch("sw.js?"+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{ const v=(t.match(/cuentas-[a-z]+-v\d+/)||[])[0]; if(v&&v!==VER&&sessionStorage.getItem("recargaVer")!==v){ sessionStorage.setItem("recargaVer",v); location.reload(); } }).catch(()=>{}); }; setTimeout(mira,1500); document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") mira(); }); })(); }
 </script>
 <script>/* José 12-12: ENTER en una ventana GUARDA (antes no dejaba salir) */
 document.addEventListener("keydown",e=>{ if(e.key!=="Enter"||e.isComposing) return; const el=e.target, d=el&&el.closest&&el.closest("dialog"); if(!d) return;
