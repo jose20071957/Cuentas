@@ -774,7 +774,7 @@ function editarB1(id){
   document.querySelectorAll(".tipo4 .btn").forEach(b=>b.onclick=()=>{ leer(); modo=b.dataset.k; document.querySelectorAll(".tipo4 .btn").forEach(z=>z.className="btn"+(z.dataset.k===modo?"":" claro")); caja.innerHTML=cuerpo(); enlazar(); futPinta(); });
   enlazar(); futPinta(); setTimeout(()=>{ const e=document.getElementById("mi"); if(e) e.focus(); },60);
 }
-const FUT_J=40, FUT_MIN=200, r2F=n=>Math.round(n*100)/100;
+const FUT_J=40, FUT_MIN=40.01, r2F=n=>Math.round(n*100)/100;
 function catFut(){ return D.categorias.gasto.find(c=>/^f[uú]tbol/i.test(c))||""; }
 function futHecho(ym,menos){ const c=catFut(); return D.movs.some(x=>x.tipo==="gasto"&&x.categoria===c&&mesDe(x.fecha)===ym&&!(menos&&x.futDe===menos)); }
 
@@ -1696,7 +1696,7 @@ document.head.insertAdjacentHTML("beforeend",`<style>.p19{margin:0 auto}.p19-cab
 @media(max-width:699px){.segm:has(> button:nth-child(5)){display:flex;flex-wrap:wrap}.segm:has(> button:nth-child(5))>button{flex:1 1 30%;font-size:15px;padding:9px 6px}.p19-f>*:not(:first-child):not(.p19-m){font-size:13px}.p19-r{padding:1px 3px}}</style>`);
 cargar(); migrarB1(); editar=editarB1; pintar();
 let eraEstrecho=estrecho(); addEventListener("resize",()=>{ if(estrecho()!==eraEstrecho){ eraEstrecho=estrecho(); if(!dlg.open) pintar(); } });
-if ("serviceWorker" in navigator && location.protocol==="https:") { navigator.serviceWorker.register("sw.js"); (function(){  const VER="cuentas-papa-v64"; if(VER.indexOf("__")===0) return; const mira=()=>{ if(document.querySelector("dialog[open]")) return; fetch("sw.js?"+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{ const v=(t.match(/cuentas-[a-z]+-v\d+/)||[])[0]; if(v&&v!==VER&&sessionStorage.getItem("recargaVer")!==v){ sessionStorage.setItem("recargaVer",v); location.reload(); } }).catch(()=>{}); }; setTimeout(mira,1500); document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") mira(); }); })(); }
+if ("serviceWorker" in navigator && location.protocol==="https:") { navigator.serviceWorker.register("sw.js"); (function(){  const VER="cuentas-papa-v65"; if(VER.indexOf("__")===0) return; const mira=()=>{ if(document.querySelector("dialog[open]")) return; fetch("sw.js?"+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{ const v=(t.match(/cuentas-[a-z]+-v\d+/)||[])[0]; if(v&&v!==VER&&sessionStorage.getItem("recargaVer")!==v){ sessionStorage.setItem("recargaVer",v); location.reload(); } }).catch(()=>{}); }; setTimeout(mira,1500); document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") mira(); }); })(); }
 </script>
 <script>
 document.addEventListener("keydown",e=>{ if(e.key!=="Enter"||e.isComposing) return; const el=e.target, d=el&&el.closest&&el.closest("dialog"); if(!d) return;
