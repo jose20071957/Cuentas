@@ -1322,9 +1322,10 @@ function ponPrecios(){ const P=D.patri;
   abrir(`<button class="x" value="x">×</button><h2>Precios de hoy</h2><p class="suave">Escribe el precio de cada valor (lo ves en la app del banco).</p><label>Fecha de los precios</label><input id="pf" type="date" value="${hoyISO()}" required>${P.cartera.map((a,i)=>`<label>${esc(a.activo)}</label><input id="pp${i}" type="number" inputmode="decimal" step="0.0001" value="${a.precio}">`).join("")}<button class="btn ancho" value="ok">Guardar</button>`,
    ()=>{ P.cartera.forEach((a,i)=>{ const v=+val("pp"+i); if(v>0) a.precio=v; }); P.fechaPrecios=val("pf"); guardar(); pintar(); }); }
 
+function apM(a,ym){ const T=(D.presuEnt||{})[String(ym).slice(0,4)]||{}, v=T["Aportación de "+a.persona]; return v===undefined?(+a.mensual||0):Math.round(v/12*100)/100; }
 cargar(); pintar();
 let eraEstrecho=estrecho(); addEventListener("resize",()=>{ if(estrecho()!==eraEstrecho){ eraEstrecho=estrecho(); if(!dlg.open) pintar(); } });
-if ("serviceWorker" in navigator && location.protocol==="https:") { navigator.serviceWorker.register("sw.js"); (function(){  const VER="cuentas-casa-v62"; if(VER.indexOf("__")===0) return; const mira=()=>{ if(document.querySelector("dialog[open]")) return; fetch("sw.js?"+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{ const v=(t.match(/cuentas-[a-z]+-v\d+/)||[])[0]; if(v&&v!==VER&&sessionStorage.getItem("recargaVer")!==v){ sessionStorage.setItem("recargaVer",v); location.reload(); } }).catch(()=>{}); }; setTimeout(mira,1500); document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") mira(); }); })(); }
+if ("serviceWorker" in navigator && location.protocol==="https:") { navigator.serviceWorker.register("sw.js"); (function(){  const VER="cuentas-casa-v63"; if(VER.indexOf("__")===0) return; const mira=()=>{ if(document.querySelector("dialog[open]")) return; fetch("sw.js?"+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{ const v=(t.match(/cuentas-[a-z]+-v\d+/)||[])[0]; if(v&&v!==VER&&sessionStorage.getItem("recargaVer")!==v){ sessionStorage.setItem("recargaVer",v); location.reload(); } }).catch(()=>{}); }; setTimeout(mira,1500); document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") mira(); }); })(); }
 </script>
 <script>function sumaImp(s){ s=String(s||"").replace(/\s/g,"").replace(/€/g,""); if(!s) return NaN; let tot=0; for(const p of s.split("+")){ if(!p) continue; let q=p; if(q.includes(",")) q=q.replace(/\./g,"").replace(",","."); const n=parseFloat(q); if(isNaN(n)||!/^-?[\d.]+$/.test(q)) return NaN; tot+=n; } return Math.round(tot*100)/100; }
 function sumaVer(el){ const d=document.getElementById("mis"); if(!d) return; if(!/\+/.test(el.value)){ d.textContent=""; return; } const v=sumaImp(el.value); d.textContent= isNaN(v)?"No se entiende la suma":"Total: "+v.toLocaleString("es-ES",{minimumFractionDigits:2,maximumFractionDigits:2})+" €"; }</script>
@@ -1427,7 +1428,6 @@ foto=fotoDe(D); cfgFoto=cfgH(D); marcar();
 
 let abiertoB3={}, mes19=null; const togB3=k=>{ abiertoB3[k]=!abiertoB3[k]; pintar(); };
 const r19=v=>Math.round(v*100)/100;
-const apM=(a,ym)=>{ const T=(D.presuEnt||{})[String(ym).slice(0,4)]||{}, v=T["Aportación de "+a.persona]; return v===undefined?(+a.mensual||0):r19(v/12); };
 function cargaCasa19(n){ const p=n&&n.presupCasa; if(!p||!p.anio||!p.gasto||!p.ingreso) return alert("Ese archivo no es el del presupuesto de casa."); migrarS(); migrarCasaS();
   const falta=["gasto","ingreso"].flatMap(t=>Object.keys(p[t]).filter(c=>!D.categorias[t].includes(c))); if(falta.length) return alert("Faltan estas categorías en la app: "+falta.join(", ")+". No he cambiado nada.");
   if((D.presuEnt||{})[p.anio]&&!confirm("Ya hay un presupuesto de "+p.anio+". ¿Lo cambio por el del archivo?")) return;
