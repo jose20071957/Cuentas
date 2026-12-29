@@ -1051,21 +1051,20 @@ setTimeout(()=>{ try{ if(typeof D!=="undefined"&&D&&D.movs&&!D._migAlim){ migrar
 
 function sencilloViajeS(){
   const ym=mesDe(hoyISO()), t=tocMesS(ym), b=saldoCuenta("banco"), mo=saldoCuenta("monederito"), tj=saldoCuenta("tarjeta"), tot=b+mo+tj;
-  const toc=t.dT, gas=t.gD, dif=toc-gas, tope=Math.max(t.O,gas,1), pc=toc>0?Math.round(Math.abs(dif)/toc*100):0;
+  const toc=t.toc, gas=t.gD+t.gR+t.gA, dif=toc-gas, tope=Math.max(t.pres,gas,1), pc=toc>0?(Math.abs(dif)/toc*100).toLocaleString("es-ES",{maximumFractionDigits:1}):0;
   const ult=D.movs.filter(x=>x.cuenta!=="aparte"||true).slice().sort((a,b)=>b.fecha.localeCompare(a.fecha)||(b.creado||0)-(a.creado||0)).slice(0,12);
   V.innerHTML=`<div class="vj">
   <div class="tarjeta vj-c"><div class="vj-t">Saldos</div>
     <div class="vj-sal"><div>🏦 Banco<b>${eur(b)}</b></div><div>👛 Monedero<b>${eur(mo)}</b></div><div>💳 Tarjeta<b>${eur(tj)}</b></div></div>
     <div class="vj-tot">Total <b>${eur(tot)}</b></div></div>
   <div class="tarjeta vj-c"><div class="vj-t ag-vjt">📅 Agenda ${AG.botones(true)}</div>${AG.hoyNotas().map(n=>AG.linea(n,true)).join("")||`<div class="suave">Nada para hoy.</div>`}</div>
-  <div class="tarjeta vj-c"><div class="vj-t">Gasto de cada día · ${nombreMes(ym).split(" ")[0]}</div>
+  <div class="tarjeta vj-c"><div class="vj-t">Últimos apuntes</div><div class="vj-l">${ult.map(x=>`<div onclick="editar('${x.id}')"><span>${esc(x.categoria)}${x.concepto&&x.concepto!==x.categoria?" · "+esc(x.concepto):""}<small>${fmtF(x.fecha)} · ${esc(((D.cuentas.find(c=>c.id===x.cuenta)||{}).nombre||"").replace(/^\S+\s/,""))}</small></span><b class="${x.tipo==="ingreso"?"mas":""}">${x.tipo==="ingreso"?"+":"−"}${eur(x.importe)}</b></div>`).join("")||`<div class="vacio">Aún no hay nada apuntado.</div>`}</div></div>
+  <div class="tarjeta vj-c"><div class="vj-t">Resultado a día de hoy · ${nombreMes(ym).split(" ")[0]}</div>
     <div class="vj-f"><span>Tocaba hasta hoy</span><b>${eur(toc)}</b></div>
     <div class="vj-f"><span>Gastado</span><b>${eur(gas)}</b></div>
     <div class="vj-barra"><i class="${dif<0?"r":"v"}" style="width:${Math.min(100,gas/tope*100).toFixed(1)}%"></i><em style="left:${Math.min(100,toc/tope*100).toFixed(1)}%"></em></div>
     <div class="vj-f"><span class="${dif<0?"menos":"mas"}">${Math.abs(dif)<0.005?"Justo lo previsto":dif<0?"Nos hemos pasado":"Nos sobra"}</span><b class="${dif<0?"menos":"mas"}">${eur(Math.abs(dif))}<span class="pct-abajo">${dif<0?"+":"−"}${pc} %</span></b></div>
-    <div class="vj-pie">Presupuesto del mes: ${eur(t.O)} (sin recibos ni anuales)</div></div>
-  
-  <div class="tarjeta vj-c"><div class="vj-t">Últimos apuntes</div><div class="vj-l">${ult.map(x=>`<div onclick="editar('${x.id}')"><span>${esc(x.categoria)}${x.concepto&&x.concepto!==x.categoria?" · "+esc(x.concepto):""}<small>${fmtF(x.fecha)} · ${esc(((D.cuentas.find(c=>c.id===x.cuenta)||{}).nombre||"").replace(/^\S+\s/,""))}</small></span><b class="${x.tipo==="ingreso"?"mas":""}">${x.tipo==="ingreso"?"+":"−"}${eur(x.importe)}</b></div>`).join("")||`<div class="vacio">Aún no hay nada apuntado.</div>`}</div></div>
+    <div class="vj-pie">Presupuesto del mes: ${eur(t.pres)} (todo incluido)</div></div>
   <button class="btn claro btnver" onclick="verTodo=true;pintar()">📊 Ver gráficas y todo</button></div>`;
 }
 sencillo=sencilloViajeS;
@@ -1348,7 +1347,7 @@ function ponPrecios(){ const P=D.patri;
 function apM(a,ym){ const T=(D.presuEnt||{})[String(ym).slice(0,4)]||{}, v=T["Aportación de "+a.persona]; return v===undefined?(+a.mensual||0):Math.round(v/12*100)/100; }
 cargar(); pintar();
 let eraEstrecho=estrecho(); addEventListener("resize",()=>{ if(estrecho()!==eraEstrecho){ eraEstrecho=estrecho(); if(!dlg.open) pintar(); } });
-if ("serviceWorker" in navigator && location.protocol==="https:") { navigator.serviceWorker.register("sw.js"); (function(){  const VER="cuentas-casa-v66"; if(VER.indexOf("__")===0) return; const mira=()=>{ if(document.querySelector("dialog[open]")) return; fetch("sw.js?"+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{ const v=(t.match(/cuentas-[a-z]+-v\d+/)||[])[0]; if(v&&v!==VER&&sessionStorage.getItem("recargaVer")!==v){ sessionStorage.setItem("recargaVer",v); location.reload(); } }).catch(()=>{}); }; setTimeout(mira,1500); document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") mira(); }); })(); }
+if ("serviceWorker" in navigator && location.protocol==="https:") { navigator.serviceWorker.register("sw.js"); (function(){  const VER="cuentas-casa-v67"; if(VER.indexOf("__")===0) return; const mira=()=>{ if(document.querySelector("dialog[open]")) return; fetch("sw.js?"+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{ const v=(t.match(/cuentas-[a-z]+-v\d+/)||[])[0]; if(v&&v!==VER&&sessionStorage.getItem("recargaVer")!==v){ sessionStorage.setItem("recargaVer",v); location.reload(); } }).catch(()=>{}); }; setTimeout(mira,1500); document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") mira(); }); })(); }
 </script>
 <script>function sumaImp(s){ s=String(s||"").replace(/\s/g,"").replace(/€/g,""); if(!s) return NaN; let tot=0; for(const p of s.split("+")){ if(!p) continue; let q=p; if(q.includes(",")) q=q.replace(/\./g,"").replace(",","."); const n=parseFloat(q); if(isNaN(n)||!/^-?[\d.]+$/.test(q)) return NaN; tot+=n; } return Math.round(tot*100)/100; }
 function sumaVer(el){ const d=document.getElementById("mis"); if(!d) return; if(!/\+/.test(el.value)){ d.textContent=""; return; } const v=sumaImp(el.value); d.textContent= isNaN(v)?"No se entiende la suma":"Total: "+v.toLocaleString("es-ES",{minimumFractionDigits:2,maximumFractionDigits:2})+" €"; }</script>
