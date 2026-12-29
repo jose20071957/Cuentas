@@ -422,10 +422,17 @@ function listaMovimientos(ym,m){
    <div class="lista"><div class="mv cabl"><div>Concepto</div><div>Categoría</div><div>Fecha</div><div style="text-align:right">Importe</div><div></div></div>${filas}</div>`;
 }
 
+function migraDia1(){ if(!D||D._migDia1||!Array.isArray(D.recordatorios)) return false; D._migDia1=1; const R=D.recordatorios, CA="Casa (lo que pongo)";
+  const t=R.find(r=>r.id==="r1"); if(t){ t.dia=1; t.desde="2027-01"; }
+  return true; }
+function hechoR(r,ym){ if((r.hechos||{})[ym]) return true; const L=D.movs.filter(m=>m.tipo==="gasto"&&mesDe(m.fecha)===ym);
+  if(L.some(m=>m.id==="pf-"+r.id+"-"+ym)) return true;
+  if(r.id==="r1") return L.some(m=>m.tras&&m.cuenta===r.origen&&m.importe===r.importe&&D.movs.some(x=>x.tras===m.tras&&x.tipo==="ingreso"&&x.cuenta===r.destino));
+  return false; }
 function pendientes(){
   const hoy=hoyISO(), ym=mesDe(hoy), dia=+hoy.slice(8,10), out=[];
   D.recordatorios.forEach(r=>{ r.hechos=r.hechos||{}; let x=r.desde;
-    while(x<=ym){ if(!r.hechos[x] && !(x===ym && r.dia==="fin" && dia<25)) out.push({r,ym:x}); x=sumaMes(x,1); } });
+    while(x<=ym){ if(!hechoR(r,x) && !(x===ym && r.dia==="fin" && dia<25)) out.push({r,ym:x}); x=sumaMes(x,1); } });
   return out;
 }
 function cuandoR(r,ym){ return r.dia==="fin" ? "A final de "+nombreMes(ym) : "El día "+r.dia+" de "+nombreMes(ym); }
@@ -433,15 +440,18 @@ function faltaR(r){ const s=saldoCuenta(r.origen); return s<r.importe ? `<br><sp
 function avisosPendientes(){ return pendientes().map(({r,ym})=>`<div class="aviso recu">🔔 <b>Pendiente:</b> ${esc(r.texto)}, ${eur(r.importe)} · ${cuandoR(r,ym)}${faltaR(r)} <button class="btn" onclick="hecho('${r.id}','${ym}')">Ya lo he hecho</button></div>`).join(""); }
 function recordatoriosHtml(ym){
   if(!D.recordatorios.length) return `<div class="vacio">No hay pagos fijos.</div>`;
-  return D.recordatorios.map(r=>{ const h=(r.hechos||{})[ym], antes=ym<r.desde;
+  return D.recordatorios.map(r=>{ const h=(r.hechos||{})[ym]||hechoR(r,ym), antes=ym<r.desde;
     return `<div class="fila"><span><b>${esc(r.texto)}</b><br><span class="suave">${r.dia==="fin"?"A final de mes":"El día "+r.dia} · ${esc(nomCuenta(r.origen))}${r.destino?" → "+esc(nomCuenta(r.destino)):""}</span></span><span style="text-align:right"><b>${eur(r.importe)}</b><br>${antes?`<span class="suave">empieza en ${nombreMes(r.desde)}</span>`:h==="no"?`<span class="suave">este mes no</span>`:h?`<span class="mas">✅ hecho</span>`:`<button class="btn claro" style="padding:6px 10px" onclick="hecho('${r.id}','${ym}')">Ya lo he hecho</button>`}</span></div>`; }).join("");
 }
 function hecho(id,ym){ const r=D.recordatorios.find(x=>x.id===id); const hoy=hoyISO(); const f=mesDe(hoy)===ym?hoy:(ym<mesDe(hoy)?ym+"-"+String(diasMes(ym)).padStart(2,"0"):ym+"-01");
   abrir(`<button class="x" value="x">×</button><h2>${esc(r.texto)}</h2><p class="suave" style="margin-top:0">${cuandoR(r,ym)}. Apúntalo solo si ya lo has hecho en el banco.</p><label>Importe (€)</label><input id="hi" type="number" inputmode="decimal" min="0.01" step="0.01" value="${r.importe}" required><label>Fecha</label><input id="hf" type="date" value="${f}" required><button class="btn ancho" value="ok">Sí, ya lo he hecho</button><button class="btn claro ancho" value="no" formnovalidate>Este mes no lo hago</button>`,
    v=>{ r.hechos=r.hechos||{}; if(v==="no"){ r.hechos[ym]="no"; guardar(); pintar(); return; }
      const imp=Math.round(+val("hi")*100)/100, fe=val("hf"), t=Date.now();
-     D.movs.push({id:uid(),tipo:"gasto",fecha:fe,importe:imp,categoria:r.categoria,concepto:r.texto,cuenta:r.origen,creado:t});
-     if(r.destino) D.movs.push({id:uid(),tipo:"ingreso",fecha:fe,importe:imp,categoria:r.categoria,concepto:r.texto,cuenta:r.destino,creado:t+1});
+     const pid="pf-"+r.id+"-"+ym, g={id:pid,tipo:"gasto",fecha:fe,importe:imp,categoria:r.categoria,concepto:r.concepto||r.texto,cuenta:r.origen,creado:t}, tr=r.destino&&r.categoria==="Traspaso";
+     if(D.movs.some(x=>x.id===pid)){ r.hechos[ym]=true; guardar(); pintar(); return; }
+     if(tr){ g.tras=pid; g.concepto="A "+nomCuenta(r.destino); }
+     D.movs.push(g);
+     if(r.destino) D.movs.push(Object.assign({id:pid+"-b",tipo:"ingreso",fecha:fe,importe:imp,categoria:r.categoria,concepto:tr?"De "+nomCuenta(r.origen):r.texto,cuenta:r.destino,creado:t+1},tr?{tras:pid}:{}));
      r.hechos[ym]=true; guardar(); pintar(); }); }
 
 const mesesEntre=(a,b)=>{ let n=0,x=a; while(x<=b){ n++; x=sumaMes(x,1); } return n; };
@@ -700,7 +710,25 @@ function migrarB1(){ if(!D||D._migB1) return;
   T.filter(m=>m.tipo==="gasto").forEach(g=>{ const i=T.find(x=>x.tipo==="ingreso"&&!x.tras&&x.fecha===g.fecha&&Math.abs(x.importe-g.importe)<0.005&&x.cuenta!==g.cuenta); if(i){ const id=uid(); g.tras=id; i.tras=id; } });
   const cc=D.cuentas.find(c=>c.id==="casa"); if(cc) cc.oculta=true;
   D._migB1=1; guardar(); }
+
+const CLAVE_CASA="casa-papa-v1", PC_INI="2027-01-01", PC_CTA={banco:"ibercaja"};
+function puenteCasa(C){ if(!C||!Array.isArray(C.movs)||!D||!Array.isArray(D.movs)) return 0; const CA="Casa (lo que pongo)", AP="Aportación de José", EX="Gastos extra José", FU=catFut(); let n=0;
+  const ok=k=>D.cuentas.some(c=>c.id===k)?k:"metalico", t_=m=>+m._t||+new Date(m.creado)||0, quiero={}, vivos=new Set(), sa=s=>String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase(), dice=(c,q)=>{ const b=c.replace(/\s*\(.*\)$/,""), k=String(q||"").trim(); return !k?b:sa(k).includes(sa(b))?k:b+" · "+k; };
+  C.movs.forEach(m=>{ vivos.add(m.id); if((m.fecha||"")<PC_INI||m.autoAp||!(+m.importe>0)) return; let x=null;
+    if(m.tipo==="gasto"&&m.cuenta==="aparte"&&m.persona==="José") x={categoria:CA,concepto:dice(m.categoria,m.concepto),cuenta:ok(m.sale||(m.categoria==="Garaje"?"tr":"metalico"))};
+    else if(m.tipo==="ingreso"&&m.categoria===AP) x={categoria:CA,concepto:/ingreso|aportaci/.test(sa(m.concepto))?m.concepto:dice("Ingreso a casa",m.concepto),cuenta:ok(m.sale||PC_CTA[m.cuenta]||"metalico")};
+    else if(m.tipo==="ingreso"&&m.categoria===EX){ const p=m.telDe&&C.movs.find(y=>y.id===m.telDe); x={categoria:FU||CA,concepto:"Fútbol "+nombreMes(mesDe(m.fecha)),cuenta:ok((p&&p.sale)||m.sale||PC_CTA[m.cuenta]||"metalico")}; if(p&&FU) x.futDe="pc-"+p.id; }
+    if(x) quiero["pc-"+m.id]=Object.assign(x,{tipo:"gasto",importe:r2F(+m.importe),fecha:m.fecha,nota:"Viene de Cuentas de casa",pc:t_(m)}); });
+  Object.keys(quiero).forEach(id=>{ const q=quiero[id], y=D.movs.find(m=>m.id===id), b=(D._borr||{})[id];
+    if(!y){ if(b&&!(q.pc>b)) return; D.movs.push(Object.assign({id,creado:q.pc||Date.now()},q)); n++; }
+    else if(q.pc>=(+y.pc||0)&&Object.keys(q).concat("futDe").some(k=>k!=="pc"&&y[k]!==q[k])){ if(!q.futDe) delete y.futDe; Object.assign(y,q); n++; } });
+  
+  const fuera=D.movs.filter(m=>{ if(m.pc===undefined||quiero[m.id]) return false; const k=m.id.slice(3), c=C.movs.find(x=>x.id===k); return vivos.has(k)?t_(c)>(+m.pc||0):!!(C._borr||{})[k]; });
+  if(fuera.length){ const f=new Set(fuera.map(m=>m.id)); D.movs=D.movs.filter(m=>!f.has(m.id)); n+=f.size; }
+  return n; }
+function puenteLocal(){ try{ const j=localStorage.getItem(CLAVE_CASA); return j?puenteCasa(JSON.parse(j)):0; }catch(e){ console.error(e); return 0; } }
 function editarB1(id){
+  { const z=id&&D.movs.find(x=>x.id===id); if(z&&z.pc!==undefined){ abrir(`<button class="x" value="x">×</button><h2>${esc(z.concepto)} · ${eur(z.importe)}</h2><p style="font-size:1.1em">Este apunte viene solo de <b>Cuentas de casa</b>. Si hay que cambiarlo o borrarlo, hazlo allí y aquí se corrige solo.</p><p class="suave">${fmtF(z.fecha)} · ${esc(z.categoria)} · ${esc(nomCuenta(z.cuenta))}</p><button class="btn ancho" value="x">Entendido</button>`,()=>{}); return; } }
   let m = id ? D.movs.find(x=>x.id===id) : null, par=null;
   if(m&&m.futDe){ const p=D.movs.find(x=>x.id===m.futDe); if(p){ m=p; id=p.id; } }
   const fut=m?D.movs.find(x=>x.futDe===m.id)||null:null; let futSi=m?!!fut:true, hijo=null;
@@ -754,7 +782,7 @@ function editarB1(id){
        if(modo==="inversion"){ const a=val("ma").trim(); Object.assign(x,{tipo:"gasto",categoria:"Inversión",importe,fecha:f,cuenta:val("mu"),concepto:a||"Inversión"}); if(a) x.activo=a;
          const tt=+val("mtt"), pr=+val("mpr"), co=+val("mco"); if(tt) x.titulos=tt; if(pr) x.precio=pr; if(co) x.comision=co; }
        else { const cat=val("mc"); Object.assign(x,{tipo:modo,categoria:cat,importe,fecha:f,cuenta:val("mu"),concepto:val("mt").trim()});
-         const fc=document.getElementById("futsi"); if(fc&&fc.checked&&futToca(modo,cat,x.cuenta,importe,f,x.id)){ x.importe=r2F(importe-FUT_J); hijo={id:uid(),creado:Date.now(),tipo:"gasto",categoria:catFut(),importe:FUT_J,fecha:f,cuenta:x.cuenta,concepto:"Fútbol "+nombreMes(mesDe(f)),futDe:x.id}; }
+         const fc=document.getElementById("futsi"); if(fc&&fc.checked&&futToca(modo,cat,x.cuenta,importe,f,x.id,x.concepto)){ x.importe=r2F(importe-FUT_J); hijo={id:uid(),creado:Date.now(),tipo:"gasto",categoria:catFut(),importe:FUT_J,fecha:f,cuenta:x.cuenta,concepto:"Fútbol "+nombreMes(mesDe(f)),futDe:x.id}; }
          const p=val("mp"); if(p&&p!=="__nueva") x.persona=p; if(modo==="gasto"&&val("md")==="si"&&x.persona) x.devuelve=x.persona;
          const inm=INM_CAT[cat]||(antes.cat===cat?antes.inm:""); if(inm) x.inmueble=inm; else enlazaDev(); }
        if(nota) x.nota=nota;
@@ -763,7 +791,7 @@ function editarB1(id){
      mesSel=mesDe(f); guardar(); pintar(); });
   const caja=document.getElementById("cuerpoB1");
   
-  const futPinta=()=>{ const e=document.getElementById("futav"); if(!e) return; const I=sumaImp(val("mi")), ok=futToca(modo,val("mc"),val("mu"),I,val("mf"),m?m.id:"");
+  const futPinta=()=>{ const e=document.getElementById("futav"); if(!e) return; const I=sumaImp(val("mi")), ok=futToca(modo,val("mc"),val("mu"),I,val("mf"),m?m.id:"",val("mt"));
     e.innerHTML=ok?`<label style="display:flex;gap:10px;align-items:center;margin-top:10px;font-weight:600"><input type="checkbox" id="futsi" style="width:22px;height:22px" ${futSi?"checked":""}> ${FUT_J} € de aquí van a ${esc(catFut())}</label><p class="suave" style="margin:2px 0 0">${futSi?`En Casa quedan ${eur(I-FUT_J)}.`:"Todo se queda en Casa."}</p>`:"";
     const c=document.getElementById("futsi"); if(c) c.onchange=ev=>{ ev.stopPropagation(); futSi=c.checked; futPinta(); }; };
   caja.addEventListener("input",ev=>{ if(ev.target.id!=="futsi") futPinta(); }); caja.addEventListener("change",ev=>{ if(ev.target.id!=="futsi") futPinta(); });
@@ -778,7 +806,7 @@ const FUT_J=40, FUT_MIN=40.01, r2F=n=>Math.round(n*100)/100;
 function catFut(){ return D.categorias.gasto.find(c=>/^f[uú]tbol/i.test(c))||""; }
 function futHecho(ym,menos){ const c=catFut(); return D.movs.some(x=>x.tipo==="gasto"&&x.categoria===c&&mesDe(x.fecha)===ym&&!(menos&&x.futDe===menos)); }
 
-function futToca(t,cat,cta,imp,f,idm){ return !!(t==="gasto"&&cat==="Casa (lo que pongo)"&&cta&&cta!=="metalico"&&imp>=FUT_MIN&&f&&catFut()&&!futHecho(mesDe(f),idm)); }
+function futToca(t,cat,cta,imp,f,idm,con){ return !!(!/garaje/i.test(con||"")&&t==="gasto"&&cat==="Casa (lo que pongo)"&&cta&&cta!=="metalico"&&imp>=FUT_MIN&&f&&catFut()&&!futHecho(mesDe(f),idm)); }
 function futFalta(hoy){ const ym=mesDe(hoy); return !!(catFut()&&ym>="2027-01"&&+hoy.slice(8,10)>=25&&!futHecho(ym)); }
 
 function sumaImp(s){ s=String(s||"").replace(/\s/g,"").replace(/€/g,""); if(!s) return NaN; let tot=0; for(const p of s.split("+")){ if(!p) continue; let q=p; if(q.includes(",")) q=q.replace(/\./g,"").replace(",","."); const n=parseFloat(q); if(isNaN(n)||!/^-?[\d.]+$/.test(q)) return NaN; tot+=n; } return Math.round(tot*100)/100; }
@@ -1100,6 +1128,7 @@ cajaInmB3=function(ym){ const ab=!!abiertoB3["caja:inm"];
     ["📦 Otros",["Otros","Gastos de Jose"]]); })();
 
 function arreglo1412(){}
+const pintar_dia1=pintar; pintar=function(){ try{ const a=migraDia1(), b=puenteLocal(); if(a||b) guardar(); }catch(e){ console.error(e); } return pintar_dia1.apply(this,arguments); };
 const pintar_1412=pintar; pintar=function(){ try{ arreglo1412(); }catch(e){} return pintar_1412.apply(this,arguments); };
 
 const ALQ_B7={"Democracia":["Alquiler piso"],"Velázquez":["Bajo (Alex)"]}, sinHojaB7=n=>(D.sinHoja||[]).includes(n);
@@ -1373,7 +1402,7 @@ AG.orden=(a,b)=>a.fecha.localeCompare(b.fecha)||((a.hora?0:1)-(b.hora?0:1))||(a.
 AG.hoyNotas=()=>{ const h=hoyISO(); return AG.lista().filter(n=>!n.hecha&&n.fecha<=h).sort(AG.orden); };
 
 AG.pagos=(d1,d2)=>{ const out=[]; for(let f=d1; f<=d2; f=AG.dia(f,1)){ const ym=f.slice(0,7), dd=+f.slice(8,10);
-    (D.recordatorios||[]).forEach(r=>{ if((r.desde||"")>ym||(r.hechos&&r.hechos[ym])) return;
+    (D.recordatorios||[]).forEach(r=>{ if((r.desde||"")>ym||hechoR(r,ym)) return;
       if(r.dia==="fin"?dd===25:+r.dia===dd) out.push({fecha:f,texto:r.texto+(r.dia==="fin"?" (a final de mes)":""),importe:r.importe,pago:1}); }); }
   if(typeof AG_extra==="function") try{ out.push(...AG_extra(d1,d2)); }catch(e){}
   return out; };
@@ -1696,7 +1725,7 @@ document.head.insertAdjacentHTML("beforeend",`<style>.p19{margin:0 auto}.p19-cab
 @media(max-width:699px){.segm:has(> button:nth-child(5)){display:flex;flex-wrap:wrap}.segm:has(> button:nth-child(5))>button{flex:1 1 30%;font-size:15px;padding:9px 6px}.p19-f>*:not(:first-child):not(.p19-m){font-size:13px}.p19-r{padding:1px 3px}}</style>`);
 cargar(); migrarB1(); editar=editarB1; pintar();
 let eraEstrecho=estrecho(); addEventListener("resize",()=>{ if(estrecho()!==eraEstrecho){ eraEstrecho=estrecho(); if(!dlg.open) pintar(); } });
-if ("serviceWorker" in navigator && location.protocol==="https:") { navigator.serviceWorker.register("sw.js"); (function(){  const VER="cuentas-papa-v65"; if(VER.indexOf("__")===0) return; const mira=()=>{ if(document.querySelector("dialog[open]")) return; fetch("sw.js?"+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{ const v=(t.match(/cuentas-[a-z]+-v\d+/)||[])[0]; if(v&&v!==VER&&sessionStorage.getItem("recargaVer")!==v){ sessionStorage.setItem("recargaVer",v); location.reload(); } }).catch(()=>{}); }; setTimeout(mira,1500); document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") mira(); }); })(); }
+if ("serviceWorker" in navigator && location.protocol==="https:") { navigator.serviceWorker.register("sw.js"); (function(){  const VER="cuentas-papa-v66"; if(VER.indexOf("__")===0) return; const mira=()=>{ if(document.querySelector("dialog[open]")) return; fetch("sw.js?"+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{ const v=(t.match(/cuentas-[a-z]+-v\d+/)||[])[0]; if(v&&v!==VER&&sessionStorage.getItem("recargaVer")!==v){ sessionStorage.setItem("recargaVer",v); location.reload(); } }).catch(()=>{}); }; setTimeout(mira,1500); document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") mira(); }); })(); }
 </script>
 <script>
 document.addEventListener("keydown",e=>{ if(e.key!=="Enter"||e.isComposing) return; const el=e.target, d=el&&el.closest&&el.closest("dialog"); if(!d) return;
@@ -1749,6 +1778,7 @@ async function buscar(){ if(fileId) return fileId; const q=encodeURIComponent(`n
   const j=await (await api(`https://www.googleapis.com/drive/v3/files?q=${q}&spaces=drive&fields=files(id,modifiedTime)&orderBy=modifiedTime desc`)).json();
   fileId=(j.files&&j.files[0]&&j.files[0].id)||null; return fileId; }
 async function bajar(){ const id=await buscar(); if(!id) return null; return await (await api(`https://www.googleapis.com/drive/v3/files/${id}?alt=media`)).json(); }
+async function bajarCasa(){ const q=encodeURIComponent(`name='${CLAVE_CASA}.json' and trashed=false`), j=await (await api(`https://www.googleapis.com/drive/v3/files?q=${q}&spaces=drive&fields=files(id,modifiedTime)&orderBy=modifiedTime desc`)).json(), id=j.files&&j.files[0]&&j.files[0].id; return id?await (await api(`https://www.googleapis.com/drive/v3/files/${id}?alt=media`)).json():null; }
 async function subir(datos){ const cuerpo=JSON.stringify(datos), id=await buscar();
   if(id){ await api(`https://www.googleapis.com/upload/drive/v3/files/${id}?uploadType=media`,{method:"PATCH",headers:{"Content-Type":"application/json"},body:cuerpo}); return; }
   const lim="xx"+ahora(), meta={name:ARCH,mimeType:"application/json"};
@@ -1766,7 +1796,8 @@ async function sincronizar(callado){ if(ocupado) return; ocupado=true; fileId=nu
   try{ if(!token||ahora()>=caduca) await pedirToken(); localStorage.setItem(K_ON,"1");
     const remoto=await bajar(), j=localStorage.getItem(K_ULT)?juntar(D,remoto):primera(D,remoto), cambia=JSON.stringify(j)!==JSON.stringify(D);
     if(cambia){ D=j; guardarOrig(); foto=fotoDe(D); }
-    await subir(D); localStorage.setItem(K_ULT,String(ahora())); marcar(); if(cambia&&typeof pintar==="function") pintar();
+    let nc=0; try{ nc=puenteCasa(await bajarCasa()); if(nc){ D.movs.forEach(m=>{ if(m.pc!==undefined&&foto[m.id]!==huella(m)) m._t=ahora(); }); const v=new Set(D.movs.map(m=>m.id)); D._borr=D._borr||{}; Object.keys(foto).forEach(i=>{ if(!v.has(i)) D._borr[i]=ahora(); }); guardarOrig(); foto=fotoDe(D); } }catch(e){ console.error(e); }
+    await subir(D); localStorage.setItem(K_ULT,String(ahora())); marcar(); if((cambia||nc)&&typeof pintar==="function") pintar();
     if(!MOVIL&&typeof preciosB6==="function") preciosB6(api).catch(()=>{});
     if(!callado) aviso("☁️ Sincronizado con tu Google Drive");
   }catch(e){ marcar("⚠️ "+e.message); if(!callado) aviso("⚠️ No se pudo sincronizar: "+e.message); }
@@ -1783,7 +1814,7 @@ window.sincronizarDrive=()=>sincronizar(false);
 const st=document.createElement("style"); st.textContent=`#sync-barra{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 14px;margin:0 0 10px;border-radius:12px;background:rgba(127,127,127,.12);font-size:.92rem;flex-wrap:wrap}
 #sync-barra button{border:0;border-radius:10px;padding:8px 14px;font:inherit;font-weight:700;cursor:pointer;background:var(--acento,#16a34a);color:#fff}
 .sync-aviso{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#111;color:#fff;padding:12px 18px;border-radius:12px;z-index:9999;font-size:1rem;box-shadow:0 6px 20px rgba(0,0,0,.3)}`; document.head.appendChild(st);
-foto=fotoDe(D); cfgFoto=cfgH(D); marcar(); if(enlazaDev()){ guardar(); pintar(); }
+foto=fotoDe(D); cfgFoto=cfgH(D); marcar(); document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible"&&!document.querySelector("dialog[open]")&&puenteLocal()){ guardar(); pintar(); } }); window.addEventListener("storage",e=>{ if(e.key===CLAVE_CASA&&!document.querySelector("dialog[open]")&&puenteLocal()){ guardar(); pintar(); } }); if(enlazaDev()){ guardar(); pintar(); }
  window.__syncPrueba={juntar};
 })();
 
