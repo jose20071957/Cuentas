@@ -486,8 +486,10 @@ AG.linea=(n,movil)=>{ const h=hoyISO(), tarde=n.fecha<h;
   return `<div class="ag-l ${tarde?"tarde":""}"><span>${n.hora?`<b class="ag-h">${n.hora}</b> `:""}📝 ${esc(n.texto)}${tarde?` <small>(era el ${fmtF(n.fecha)})</small>`:""}</span>
   <span class="ag-b">${movil?"":`<button type="button" class="btn claro ag-mini" title="Cambiar" onclick="AG.nota('${n.id}')">✏️</button>`}<button type="button" class="btn ag-mini" onclick="AG.hecha('${n.id}')">✓ Hecha</button></span></div>`; };
 
-AG.botones=movil=>{ const s=AG.semana(), n=s.length;
-  return `<span class="ag-bots"><button type="button" class="btn ag-7 ${n?"rojo":"verde"}" onclick="AG.pantalla()">${n?"🔴":"🟢"} Próximos 7 días${n?` · ${n}`:""}</button>${movil?"":`<button type="button" class="btn claro ag-mini" onclick="AG.toda()">📝 Agenda</button>`}<button type="button" class="btn ag-mini" onclick="AG.nota()">+ Nota</button></span>`; };
+AG.mes=()=>{ const h=hoyISO(), fin=AG.dia(h,30); return AG.lista().filter(n=>!n.hecha&&n.fecha>h&&n.fecha<=fin).concat(AG.pagos(AG.dia(h,1),fin)); };
+
+AG.botones=movil=>{ const s=AG.semana().length, n=AG.mes().length;
+  return `<span class="ag-bots"><button type="button" class="btn ag-7 ${s?"rojo":"verde"}" onclick="AG.pantalla()">${s?"🔴":"🟢"} Próximos 30 días${n?` · ${n}`:""}</button>${movil?"":`<button type="button" class="btn claro ag-mini" onclick="AG.toda()">📝 Agenda</button>`}<button type="button" class="btn ag-mini" onclick="AG.nota()">+ Nota</button></span>`; };
 
 AG.nota=id=>{ const L=AG.lista(), n=id?L.find(x=>x.id===id):{fecha:hoyISO(),hora:"",texto:""}; if(!n) return;
   abrir(`<button class="x" value="x">×</button><h2>${id?"Cambiar nota":"Nueva nota de agenda"}</h2>
@@ -508,13 +510,14 @@ AG.toda=()=>{ const h=hoyISO(), L=AG.lista().filter(n=>!n.hecha).sort(AG.orden);
     <button type="button" class="btn ancho" style="margin-top:12px" onclick="AG.nota()">+ Nueva nota</button>`,()=>{}); };
 
 AG.pantalla=()=>{ AG.cerrarPantalla(); const h=hoyISO(); let html="";
-  for(let i=0;i<=7;i++){ const f=AG.dia(h,i), N=AG.lista().filter(n=>!n.hecha&&n.fecha===f).sort(AG.orden), P=AG.pagos(f,f);
+  for(let i=0;i<=30;i++){ const f=AG.dia(h,i), N=AG.lista().filter(n=>!n.hecha&&n.fecha===f).sort(AG.orden), P=AG.pagos(f,f);
     const filas=N.map(n=>`<div class="ag-fi"><span class="ag-hora">${n.hora||"—"}</span><span class="ag-tx">📝 ${esc(n.texto)}</span><span class="ag-acc"><button type="button" class="btn claro" onclick="AG.cerrarPantalla();AG.nota('${n.id}')">✏️ Cambiar</button><button type="button" class="btn claro" onclick="AG.google('${n.id}')">🔔 A Google</button></span></div>`).join("")
       +P.map(p=>`<div class="ag-fi"><span class="ag-hora">💶</span><span class="ag-tx">${esc(p.texto)}${p.importe?` · <b>${eur(p.importe)}</b>`:""}</span><span class="ag-acc"></span></div>`).join("");
-    html+=`<div class="ag-dia ${i===0?"hoy":""}"><h3>${i===0?"Hoy · ":i===1?"Mañana · ":""}${AG.nomDia(f)}</h3>${filas||`<div class="ag-nada">Nada</div>`}</div>`; }
+    if(!filas) continue;
+    html+=`<div class="ag-dia ${i<=7?"sem":""} ${i===0?"hoy":""}"><h3>${i===0?"Hoy · ":i===1?"Mañana · ":""}${AG.nomDia(f)}</h3>${filas||`<div class="ag-nada">Nada</div>`}</div>`; }
   const permiso=("Notification" in window)&&Notification.permission!=="granted";
-  const d=document.createElement("div"); d.id="ag-pant"; d.innerHTML=`<div class="ag-cab"><h2>📅 Próximos 7 días</h2><button type="button" class="btn ag-cerrar" onclick="AG.cerrarPantalla()">✕ Cerrar</button></div>
-   <div class="ag-cuerpo">${html}</div>
+  const d=document.createElement("div"); d.id="ag-pant"; d.innerHTML=`<div class="ag-cab"><h2>📅 Próximos 30 días</h2><button type="button" class="btn ag-cerrar" onclick="AG.cerrarPantalla()">✕ Cerrar</button></div>
+   <div class="ag-cuerpo">${html||`<div class="ag-nada">Nada en los próximos 30 días.</div>`}</div>
    <div class="ag-pie"><button type="button" class="btn" onclick="AG.cerrarPantalla();AG.nota()">+ Nueva nota</button> <button type="button" class="btn claro" onclick="AG.probar()">🔊 Probar el pitido</button>${permiso?` <button type="button" class="btn claro" onclick="AG.permiso()">🔔 Activar avisos</button>`:""}</div>`;
   document.body.appendChild(d); };
 AG.cerrarPantalla=()=>{ const d=document.getElementById("ag-pant"); if(d) d.remove(); };
@@ -560,7 +563,7 @@ document.addEventListener("pointerdown",()=>{ try{ if(!AG.ctx){ AG.ctx=new (wind
 #ag-pant{position:fixed;inset:0;z-index:9999;background:#fff;color:#111;display:flex;flex-direction:column;font-size:19px}
 #ag-pant .ag-cab{display:flex;justify-content:space-between;align-items:center;padding:16px 24px;border-bottom:2px solid #e5e7eb}#ag-pant h2{margin:0;font-size:28px}
 #ag-pant .ag-cerrar{font-size:19px;padding:10px 22px}#ag-pant .ag-cuerpo{flex:1;overflow-y:auto;padding:10px 24px;display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:14px;align-content:start}
-#ag-pant .ag-dia{border:2px solid #e5e7eb;border-radius:12px;padding:12px 16px}#ag-pant .ag-dia.hoy{border-color:#2563eb;background:#eff6ff}#ag-pant h3{margin:0 0 8px;font-size:21px}
+#ag-pant .ag-dia{border:2px solid #e5e7eb;border-radius:12px;padding:12px 16px}#ag-pant .ag-dia.sem{background:#fef9c3;border-color:#fde047}#ag-pant .ag-dia.hoy{border-color:#2563eb;background:#eff6ff}#ag-pant h3{margin:0 0 8px;font-size:21px}
 #ag-pant .ag-fi{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid #f1f5f9;flex-wrap:wrap}#ag-pant .ag-hora{font-weight:800;min-width:58px;color:#2563eb}#ag-pant .ag-tx{flex:1;min-width:150px}
 #ag-pant .ag-acc{display:flex;gap:6px}#ag-pant .ag-acc .btn{font-size:14px;padding:5px 10px}#ag-pant .ag-nada{color:#9ca3af;font-style:italic}#ag-pant .ag-pie{padding:12px 24px;border-top:2px solid #e5e7eb;display:flex;gap:10px;flex-wrap:wrap}
 #ag-cartel{position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center}
@@ -1359,7 +1362,7 @@ function ponPrecios(){ const P=D.patri;
 function apM(a,ym){ const T=(D.presuEnt||{})[String(ym).slice(0,4)]||{}, v=T["Aportación de "+a.persona]; return v===undefined?(+a.mensual||0):Math.round(v/12*100)/100; }
 cargar(); pintar();
 let eraEstrecho=estrecho(); addEventListener("resize",()=>{ if(estrecho()!==eraEstrecho){ eraEstrecho=estrecho(); if(!dlg.open) pintar(); } });
-if ("serviceWorker" in navigator && location.protocol==="https:") { navigator.serviceWorker.register("sw.js"); (function(){  const VER="cuentas-casa-v69"; if(VER.indexOf("__")===0) return; const mira=()=>{ if(document.querySelector("dialog[open]")) return; fetch("sw.js?"+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{ const v=(t.match(/cuentas-[a-z]+-v\d+/)||[])[0]; if(v&&v!==VER&&sessionStorage.getItem("recargaVer")!==v){ sessionStorage.setItem("recargaVer",v); location.reload(); } }).catch(()=>{}); }; setTimeout(mira,1500); document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") mira(); }); })(); }
+if ("serviceWorker" in navigator && location.protocol==="https:") { navigator.serviceWorker.register("sw.js"); (function(){  const VER="cuentas-casa-v70"; if(VER.indexOf("__")===0) return; const mira=()=>{ if(document.querySelector("dialog[open]")) return; fetch("sw.js?"+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{ const v=(t.match(/cuentas-[a-z]+-v\d+/)||[])[0]; if(v&&v!==VER&&sessionStorage.getItem("recargaVer")!==v){ sessionStorage.setItem("recargaVer",v); location.reload(); } }).catch(()=>{}); }; setTimeout(mira,1500); document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") mira(); }); })(); }
 </script>
 <script>function sumaImp(s){ s=String(s||"").replace(/\s/g,"").replace(/€/g,""); if(!s) return NaN; let tot=0; for(const p of s.split("+")){ if(!p) continue; let q=p; if(q.includes(",")) q=q.replace(/\./g,"").replace(",","."); const n=parseFloat(q); if(isNaN(n)||!/^-?[\d.]+$/.test(q)) return NaN; tot+=n; } return Math.round(tot*100)/100; }
 function sumaVer(el){ const d=document.getElementById("mis"); if(!d) return; if(!/\+/.test(el.value)){ d.textContent=""; return; } const v=sumaImp(el.value); d.textContent= isNaN(v)?"No se entiende la suma":"Total: "+v.toLocaleString("es-ES",{minimumFractionDigits:2,maximumFractionDigits:2})+" €"; }</script>
