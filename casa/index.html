@@ -489,7 +489,7 @@ AG.linea=(n,movil)=>{ const h=hoyISO(), tarde=n.fecha<h;
 AG.todas=()=>{ const h=hoyISO(); return AG.lista().filter(n=>!n.hecha&&n.fecha>h).concat(AG.pagos(AG.dia(h,1),AG.dia(h,30))).sort(AG.orden); };
 
 AG.botones=movil=>{ const s=AG.semana().length, n=AG.todas().length;
-  return `<span class="ag-bots"><button type="button" class="btn ag-7 ${s?"rojo":"verde"}" onclick="AG.pantalla()">${s?"🔴":"🟢"} Próximas citas${n?` · ${n}`:""}</button>${movil?"":`<button type="button" class="btn claro ag-mini" onclick="AG.toda()">📝 Agenda</button>`}<button type="button" class="btn ag-mini" onclick="AG.nota()">+ Nota</button></span>`; };
+  return `<span class="ag-bots"><button type="button" class="btn ag-7 ${s?"rojo":"verde"}" onclick="AG.pantalla()">${s?"🔴":"🟢"} Citas${n?` · ${n}`:""}</button>${movil?"":`<button type="button" class="btn claro ag-mini" onclick="AG.toda()">📝 Agenda</button>`}<button type="button" class="btn ag-mini" onclick="AG.nota()">+ Nota</button></span>`; };
 
 AG.nota=id=>{ const L=AG.lista(), n=id?L.find(x=>x.id===id):{fecha:hoyISO(),hora:"",texto:""}; if(!n) return;
   abrir(`<button class="x" value="x">×</button><h2>${id?"Cambiar nota":"Nueva nota de agenda"}</h2>
@@ -518,7 +518,7 @@ AG.pantalla=()=>{ AG.cerrarPantalla(); const h=hoyISO(); let html="";
   const nom=f=>AG.nomDia(f)+(f>AG.dia(h,300)?" de "+f.slice(0,4):"");
   html+=`<div class="ag-masc"><h3>Más adelante</h3>${mas.length?`<div class="ag-masl">${mas.map(n=>`<div class="ag-mas"><b class="ag-mf">${nom(n.fecha)}${n.hora?` · ${n.hora}`:""}</b><span class="ag-tx">${n.pago?"💶":"📝"} ${esc(n.texto)}${n.importe?` · <b>${eur(n.importe)}</b>`:""}</span>${n.id?`<button type="button" class="btn claro ag-mini" title="Cambiar" onclick="AG.cerrarPantalla();AG.nota('${n.id}')">✏️</button>`:""}</div>`).join("")}</div>`:`<div class="ag-nada">Nada más apuntado.</div>`}</div>`;
   const permiso=("Notification" in window)&&Notification.permission!=="granted";
-  const d=document.createElement("div"); d.id="ag-pant"; d.innerHTML=`<div class="ag-cab"><h2>📅 Próximas citas</h2><button type="button" class="btn ag-cerrar" onclick="AG.cerrarPantalla()">✕ Cerrar</button></div>
+  const d=document.createElement("div"); d.id="ag-pant"; d.innerHTML=`<div class="ag-cab"><h2>📅 Citas</h2><button type="button" class="btn ag-cerrar" onclick="AG.cerrarPantalla()">✕ Cerrar</button></div>
    <div class="ag-cuerpo">${html}</div>
    <div class="ag-pie"><button type="button" class="btn" onclick="AG.cerrarPantalla();AG.nota()">+ Nueva nota</button> <button type="button" class="btn claro" onclick="AG.probar()">🔊 Probar el pitido</button>${permiso?` <button type="button" class="btn claro" onclick="AG.permiso()">🔔 Activar avisos</button>`:""}</div>`;
   document.body.appendChild(d); AG.queQuepa(d); };
@@ -1370,7 +1370,7 @@ function ponPrecios(){ const P=D.patri;
 function apM(a,ym){ const T=(D.presuEnt||{})[String(ym).slice(0,4)]||{}, v=T["Aportación de "+a.persona]; return v===undefined?(+a.mensual||0):Math.round(v/12*100)/100; }
 cargar(); pintar();
 let eraEstrecho=estrecho(); addEventListener("resize",()=>{ if(estrecho()!==eraEstrecho){ eraEstrecho=estrecho(); if(!dlg.open) pintar(); } });
-if ("serviceWorker" in navigator && location.protocol==="https:") { navigator.serviceWorker.register("sw.js"); (function(){  const VER="cuentas-casa-v71"; if(VER.indexOf("__")===0) return; const mira=()=>{ if(document.querySelector("dialog[open]")) return; fetch("sw.js?"+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{ const v=(t.match(/cuentas-[a-z]+-v\d+/)||[])[0]; if(v&&v!==VER&&sessionStorage.getItem("recargaVer")!==v){ sessionStorage.setItem("recargaVer",v); location.reload(); } }).catch(()=>{}); }; setTimeout(mira,1500); document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") mira(); }); })(); }
+if ("serviceWorker" in navigator && location.protocol==="https:") { navigator.serviceWorker.register("sw.js"); (function(){  const VER="cuentas-casa-v72"; if(VER.indexOf("__")===0) return; const mira=()=>{ if(document.querySelector("dialog[open]")) return; fetch("sw.js?"+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{ const v=(t.match(/cuentas-[a-z]+-v\d+/)||[])[0]; if(v&&v!==VER&&sessionStorage.getItem("recargaVer")!==v){ sessionStorage.setItem("recargaVer",v); location.reload(); } }).catch(()=>{}); }; setTimeout(mira,1500); document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") mira(); }); })(); }
 </script>
 <script>function sumaImp(s){ s=String(s||"").replace(/\s/g,"").replace(/€/g,""); if(!s) return NaN; let tot=0; for(const p of s.split("+")){ if(!p) continue; let q=p; if(q.includes(",")) q=q.replace(/\./g,"").replace(",","."); const n=parseFloat(q); if(isNaN(n)||!/^-?[\d.]+$/.test(q)) return NaN; tot+=n; } return Math.round(tot*100)/100; }
 function sumaVer(el){ const d=document.getElementById("mis"); if(!d) return; if(!/\+/.test(el.value)){ d.textContent=""; return; } const v=sumaImp(el.value); d.textContent= isNaN(v)?"No se entiende la suma":"Total: "+v.toLocaleString("es-ES",{minimumFractionDigits:2,maximumFractionDigits:2})+" €"; }</script>
