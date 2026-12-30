@@ -542,18 +542,22 @@ AG.ofrecerGoogle=n=>{ setTimeout(()=>{ abrir(`<button class="x" value="x">×</bu
     <p class="suave">Si quieres que el MÓVIL te avise aunque la app esté cerrada, pásala al Calendario de Google: se abre con la cita rellena y solo pulsas «Guardar».</p>
     <button type="button" class="btn ancho" onclick="AG.google('${n.id}')">🔔 Pasar al Calendario de Google</button>`,()=>{}); },50); };
 
-AG.pitido=()=>{ try{ const C=AG.ctx||(AG.ctx=new (window.AudioContext||window.webkitAudioContext)()); if(C.state==="suspended") C.resume();
-  [0,0.45,0.9].forEach(t=>{ const o=C.createOscillator(), g=C.createGain(); o.type="sine"; o.frequency.value=880; g.gain.setValueAtTime(0.0001,C.currentTime+t); g.gain.exponentialRampToValueAtTime(0.35,C.currentTime+t+0.02); g.gain.exponentialRampToValueAtTime(0.0001,C.currentTime+t+0.35); o.connect(g); g.connect(C.destination); o.start(C.currentTime+t); o.stop(C.currentTime+t+0.4); }); }catch(e){}
-  try{ navigator.vibrate&&navigator.vibrate([300,150,300,150,300]); }catch(e){} };
-AG.probar=()=>AG.pitido();
+AG.onda=C=>{ if(AG._onda&&AG._onda.sampleRate===C.sampleRate) return AG._onda; const r=C.sampleRate, b=C.createBuffer(1,r*10,r), x=b.getChannelData(0);
+  for(let i=0;i<r*4.95;i++){ const t=i/r, w=2*Math.PI*t, q=t%1, j=q%0.125; if(q<0.5&&j<0.08) x[i]=0.95*Math.tanh(3*Math.sin(w*1760)+1.2*Math.sin(w*880))*Math.min(1,j/0.003,(0.08-j)/0.003); } return AG._onda=b; };
+AG.callar=()=>{ try{ if(AG.son){ AG.son.stop(); AG.son.disconnect(); } }catch(e){} AG.son=null; clearInterval(AG.rep); try{ navigator.vibrate&&navigator.vibrate(0); }catch(e){} };
+AG.mudo=()=>{ const m=document.getElementById("ag-mudo"); if(m) m.style.display=(AG.ctx&&AG.ctx.state==="running")?"none":""; };
+AG.pitido=seguido=>{ AG.callar(); try{ const C=AG.ctx||(AG.ctx=new (window.AudioContext||window.webkitAudioContext)()); C.onstatechange=AG.mudo; if(C.state!=="running") C.resume();
+  const s=C.createBufferSource(); s.buffer=AG.onda(C); s.loop=!!seguido; s.connect(C.destination); s.start(); AG.son=s; }catch(e){}
+  const vib=()=>{ try{ navigator.vibrate&&navigator.vibrate([600,200,600,200,600,200,600]); }catch(e){} }; vib(); if(seguido) AG.rep=setInterval(vib,10000); };
+AG.probar=()=>AG.pitido(false);
 AG.permiso=()=>{ try{ Notification.requestPermission().then(()=>{ AG.cerrarPantalla(); AG.pantalla(); }); }catch(e){} };
 AG.vistos=()=>{ try{ return JSON.parse(localStorage.getItem("agVistos")||"{}"); }catch(e){ return {}; } };
 AG.cartel=(n,et)=>{ if(document.getElementById("ag-cartel")) return; const d=document.createElement("div"); d.id="ag-cartel";
   d.innerHTML=`<div class="ag-cj"><div class="ag-ico">⏰</div><div class="ag-ct" style="font-weight:700">${et||""}</div><div class="ag-ch">${n.hora}</div><div class="ag-ct">${esc(n.texto)}</div>
-   <button type="button" class="btn ag-visto" onclick="AG.visto('${n.id}')">Visto</button><button type="button" class="btn claro ag-visto" onclick="AG.visto('${n.id}',1)">✓ Ya está hecho</button></div>`;
-  document.body.appendChild(d); AG.pitido(); AG.rep=setInterval(AG.pitido,20000);
+   <button type="button" class="btn ag-visto" onclick="AG.visto('${n.id}')">Visto</button><button type="button" class="btn claro ag-visto" onclick="AG.visto('${n.id}',1)">✓ Ya está hecho</button><button type="button" id="ag-mudo" class="btn ag-visto" style="display:none;background:#dc2626;color:#fff" onclick="AG.ctx.resume()">🔇 Sin sonido: pulsa aquí</button></div>`;
+  document.body.appendChild(d); AG.pitido(true); setTimeout(AG.mudo,600);
   try{ if(("Notification" in window)&&Notification.permission==="granted") new Notification("⏰ "+(et?et+" · ":"")+n.hora+" · "+n.texto,{body:"Agenda",requireInteraction:true}); }catch(e){} };
-AG.visto=(id,hecha)=>{ clearInterval(AG.rep); const d=document.getElementById("ag-cartel"); if(d) d.remove(); if(hecha) AG.hecha(id); };
+AG.visto=(id,hecha)=>{ AG.callar(); const d=document.getElementById("ag-cartel"); if(d) d.remove(); if(hecha) AG.hecha(id); };
 AG.mirar=()=>{ try{ if(typeof D==="undefined"||!D) return; const ahora=new Date(), V2=AG.vistos();
   
   for(const x of AG.lista()){ if(x.hecha||!x.fecha||!x.hora) continue;
@@ -565,7 +569,7 @@ AG.mirar=()=>{ try{ if(typeof D==="undefined"||!D) return; const ahora=new Date(
     if(et){ localStorage.setItem("agVistos",JSON.stringify(V2)); AG.cartel(x,et); return; } } }catch(e){} };
 setInterval(AG.mirar,20000); setTimeout(AG.mirar,3000);
 
-document.addEventListener("pointerdown",()=>{ try{ if(!AG.ctx){ AG.ctx=new (window.AudioContext||window.webkitAudioContext)(); } if(AG.ctx.state==="suspended") AG.ctx.resume(); }catch(e){} },{once:true});
+document.addEventListener("pointerdown",()=>{ try{ if(!AG.ctx){ AG.ctx=new (window.AudioContext||window.webkitAudioContext)(); } if(AG.ctx.state==="suspended") AG.ctx.resume(); }catch(e){} });
 (function(){ const st=document.createElement("style"); st.textContent=`
 .ag-l{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--linea,#e5e7eb);font-size:17px}.ag-l.tarde span:first-child{color:#b91c1c}
 .ag-h{display:inline-block;min-width:52px;color:var(--acento,#2563eb)}.ag-b{display:flex;gap:6px;flex-shrink:0}.ag-mini{padding:6px 12px!important;font-size:15px!important}
@@ -1373,7 +1377,7 @@ function ponPrecios(){ const P=D.patri;
 function apM(a,ym){ const T=(D.presuEnt||{})[String(ym).slice(0,4)]||{}, v=T["Aportación de "+a.persona]; return v===undefined?(+a.mensual||0):Math.round(v/12*100)/100; }
 cargar(); pintar();
 let eraEstrecho=estrecho(); addEventListener("resize",()=>{ if(estrecho()!==eraEstrecho){ eraEstrecho=estrecho(); if(!dlg.open) pintar(); } });
-if ("serviceWorker" in navigator && location.protocol==="https:") { navigator.serviceWorker.register("sw.js"); (function(){  const VER="cuentas-casa-v73"; if(VER.indexOf("__")===0) return; const mira=()=>{ if(document.querySelector("dialog[open]")) return; fetch("sw.js?"+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{ const v=(t.match(/cuentas-[a-z]+-v\d+/)||[])[0]; if(v&&v!==VER&&sessionStorage.getItem("recargaVer")!==v){ sessionStorage.setItem("recargaVer",v); location.reload(); } }).catch(()=>{}); }; setTimeout(mira,1500); document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") mira(); }); })(); }
+if ("serviceWorker" in navigator && location.protocol==="https:") { navigator.serviceWorker.register("sw.js"); (function(){  const VER="cuentas-casa-v74"; if(VER.indexOf("__")===0) return; const mira=()=>{ if(document.querySelector("dialog[open]")) return; fetch("sw.js?"+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{ const v=(t.match(/cuentas-[a-z]+-v\d+/)||[])[0]; if(v&&v!==VER&&sessionStorage.getItem("recargaVer")!==v){ sessionStorage.setItem("recargaVer",v); location.reload(); } }).catch(()=>{}); }; setTimeout(mira,1500); document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") mira(); }); })(); }
 </script>
 <script>function sumaImp(s){ s=String(s||"").replace(/\s/g,"").replace(/€/g,""); if(!s) return NaN; let tot=0; for(const p of s.split("+")){ if(!p) continue; let q=p; if(q.includes(",")) q=q.replace(/\./g,"").replace(",","."); const n=parseFloat(q); if(isNaN(n)||!/^-?[\d.]+$/.test(q)) return NaN; tot+=n; } return Math.round(tot*100)/100; }
 function sumaVer(el){ const d=document.getElementById("mis"); if(!d) return; if(!/\+/.test(el.value)){ d.textContent=""; return; } const v=sumaImp(el.value); d.textContent= isNaN(v)?"No se entiende la suma":"Total: "+v.toLocaleString("es-ES",{minimumFractionDigits:2,maximumFractionDigits:2})+" €"; }</script>
