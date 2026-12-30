@@ -192,6 +192,7 @@ label{font-size:15px}.chip{font-size:15px}.mv .nota{font-size:14px}.suave{font-s
   <div class="logo">€</div>
   <div class="marca">Mis cuentas<small id="hoy"></small></div>
   <div class="der">
+    <button class="bcab" id="bojo" onclick="ojo()" title="Ver o tapar los saldos"></button>
     <button class="bcab" onclick="gestionarCategorias()" title="Categorías">🏷️<span class="txt">Categorías</span></button>
     <button class="bcab" onclick="ir('mas')" title="Cuentas, metas y copias">⋯<span class="txt">Más</span></button>
     <button class="bcab" onclick="cambiarTema()" title="Claro u oscuro" id="btema">🌙</button>
@@ -205,8 +206,10 @@ label{font-size:15px}.chip{font-size:15px}.mv .nota{font-size:14px}.suave{font-s
 const CLAVE = "cuentas-papa-v1";               // ¡No cambiar! Aquí están los datos de siempre
 const CLAVE_TEMA = "cuentas-papa-tema";
 const CLAVE_AHORRO = "cuentas-papa-ahorro";
-const eur = n => (Math.round(n*100)/100).toLocaleString("es-ES",{style:"currency",currency:"EUR",useGrouping:"always"});
-const eurC = n => Math.abs(n)>=1000 ? (Math.round(n/100)/10).toLocaleString("es-ES")+" mil €" : Math.round(n).toLocaleString("es-ES")+" €";
+
+let TAPADO=true;
+const eur = n => TAPADO ? "•••• €" : (Math.round(n*100)/100).toLocaleString("es-ES",{style:"currency",currency:"EUR",useGrouping:"always"});
+const eurC = n => TAPADO ? "•••" : Math.abs(n)>=1000 ? (Math.round(n/100)/10).toLocaleString("es-ES")+" mil €" : Math.round(n).toLocaleString("es-ES")+" €";
 const hoyISO = () => { const d=new Date(); return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); };
 const mesDe = f => f.slice(0,7);
 const fmtF = f => { const [a,m,d]=f.split("-"); return `${d}/${m}/${a}`; };
@@ -1616,35 +1619,34 @@ sencillo=sencilloB6b;
 
 const MOVIL_PIN=!!window.__forzarMovil||matchMedia("(pointer:coarse)").matches&&!matchMedia("(pointer:fine)").matches;
 async function huellaPin(sal,pin){ const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(sal+"|"+pin)); return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join(""); }
-async function ponerPin(){ const a=prompt("Escribe el PIN nuevo para el móvil (de 4 a 8 números):"); if(a===null) return;
+async function ponerPin(){ const a=prompt("Escribe el PIN nuevo (de 4 a 8 números):"); if(a===null) return;
   if(!/^\d{4,8}$/.test(a)){ alert("El PIN tiene que tener de 4 a 8 números."); return; }
   const b=prompt("Escríbelo otra vez para comprobarlo:"); if(b===null) return; if(a!==b){ alert("No coinciden. No he cambiado nada."); return; }
   const sal=Math.random().toString(36).slice(2)+Date.now().toString(36); D.pinMovil={sal,h:await huellaPin(sal,a)}; guardar(); pintar();
-  alert("PIN puesto. Pulsa «Sincronizar» para que llegue al móvil."); }
-function quitarPin(){ if(!confirm("¿Quitar el PIN del móvil?")) return; delete D.pinMovil; guardar(); pintar(); alert("PIN quitado. Pulsa «Sincronizar» para que llegue al móvil."); }
+  alert("PIN puesto. Te lo pedirá para ver los saldos."); }
+function quitarPin(){ if(!confirm("¿Quitar el PIN de los saldos?")) return; delete D.pinMovil; guardar(); pintar(); alert("PIN quitado."); }
 const masPin0=mas; mas=function(){ masPin0(); if(MOVIL_PIN) return;
-  V.insertAdjacentHTML("beforeend",`<div class="tarjeta" style="margin-top:16px"><h2>🔒 PIN del móvil</h2><p class="suave">Si lo pones, el móvil pide el PIN al abrir la app. Se pone y se quita solo desde aquí, el ordenador. Después pulsa «Sincronizar».</p>
+  V.insertAdjacentHTML("beforeend",`<div class="tarjeta" style="margin-top:16px"><h2>🔒 PIN de los saldos</h2><p class="suave">Si lo pones, los saldos solo se ven con el PIN, aquí y en el móvil. Se pone y se quita desde el ordenador.</p>
    <p><b>${D.pinMovil?"Puesto ✅":"Sin PIN"}</b></p>
    <button class="btn ancho" onclick="ponerPin()">${D.pinMovil?"Cambiar el PIN":"Poner PIN"}</button>
    ${D.pinMovil?`<button class="btn claro ancho" style="margin-top:10px" onclick="quitarPin()">Quitar el PIN</button>`:""}</div>`); };
 
 let pinOculto=0;
-function cerrojoPin(){ if(!MOVIL_PIN||!D.pinMovil||sessionStorage.getItem("pinOK")==="1"){ const c=document.getElementById("cerrojo"); if(c) c.remove(); return; }
+let trasPin=null;
+function quitaCerrojo(){ const c=document.getElementById("cerrojo"); if(c) c.remove(); }
+function cerrojoPin(){
   if(document.getElementById("cerrojo")) return;
-  document.body.insertAdjacentHTML("beforeend",`<div id="cerrojo"><div class="cj"><div class="cj-i">🔒</div><h2>Mis cuentas</h2><p class="suave">Escribe tu PIN</p>
+  document.body.insertAdjacentHTML("beforeend",`<div id="cerrojo"><div class="cj"><div class="cj-i">🔒</div><h2>Mis cuentas</h2><p class="suave">Escribe tu PIN para ver los saldos</p>
    <input id="cjPin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="off">
    <button class="btn ancho" onclick="abrirPin()">Entrar</button><p id="cjMal" class="menos"></p>
-   <p class="suave cj-p">¿Lo has olvidado? Quítalo en el ordenador (Más → PIN del móvil), sincroniza allí y luego pulsa aquí:</p>
-   <button class="btn claro ancho" onclick="typeof sincronizarDrive==='function'&&sincronizarDrive()">Sincronizar</button></div></div>`);
+   <button class="btn claro ancho" onclick="trasPin=null;quitaCerrojo()">Volver sin verlos</button></div></div>`);
   const i=document.getElementById("cjPin"); i.addEventListener("keydown",e=>{ if(e.key==="Enter") abrirPin(); }); setTimeout(()=>i.focus(),100); }
 async function abrirPin(){ const i=document.getElementById("cjPin"); if(!i||!D.pinMovil) return;
-  if(await huellaPin(D.pinMovil.sal,i.value)===D.pinMovil.h){ sessionStorage.setItem("pinOK","1"); cerrojoPin(); }
+  if(await huellaPin(D.pinMovil.sal,i.value)===D.pinMovil.h){ quitaCerrojo(); TAPADO=false; ojoTxt(); pintar(); const f=trasPin; trasPin=null; if(f) f(); }
   else { i.value=""; document.getElementById("cjMal").textContent="PIN equivocado. Prueba otra vez."; } }
-const pintarPin0=pintar; pintar=function(){ pintarPin0.apply(this,arguments); cerrojoPin(); };
-document.addEventListener("visibilitychange",()=>{ if(!MOVIL_PIN) return; if(document.hidden) pinOculto=Date.now(); else if(pinOculto&&Date.now()-pinOculto>2*60*1000){ sessionStorage.removeItem("pinOK"); cerrojoPin(); } });
+
 (function(){ const st=document.createElement("style"); st.textContent=`#cerrojo{position:fixed;inset:0;z-index:99999;background:var(--fondo,#f4f5f9);display:flex;align-items:center;justify-content:center;padding:24px}
 #cerrojo .cj{max-width:340px;width:100%;text-align:center}.cj-i{font-size:46px}#cjPin{width:100%;font-size:30px;text-align:center;letter-spacing:.4em;padding:12px;margin:12px 0;border-radius:12px;border:1px solid #ccd}.cj-p{margin-top:26px;font-size:13px}`; document.head.appendChild(st); })();
-setTimeout(cerrojoPin,0);
 
 function plegarPanelB2(){ document.querySelectorAll(".b2-dos > .tarjeta.b2-c").forEach(c=>{ const h=c.querySelector("h2"); if(!h||c.querySelector(".b2-pleg")) return;
   const k="pan:"+h.textContent.replace(/[^A-Za-zÁÉÍÓÚáéíóúñÑ ]/g,"").trim().split(" ")[0], ab=!!abiertoB3[k];
@@ -1748,7 +1750,7 @@ document.head.insertAdjacentHTML("beforeend",`<style>.p19{margin:0 auto}.p19-cab
 @media(max-width:699px){.segm:has(> button:nth-child(5)){display:flex;flex-wrap:wrap}.segm:has(> button:nth-child(5))>button{flex:1 1 30%;font-size:15px;padding:9px 6px}.p19-f>*:not(:first-child):not(.p19-m){font-size:13px}.p19-r{padding:1px 3px}}</style>`);
 cargar(); migrarB1(); editar=editarB1; pintar();
 let eraEstrecho=estrecho(); addEventListener("resize",()=>{ if(estrecho()!==eraEstrecho){ eraEstrecho=estrecho(); if(!dlg.open) pintar(); } });
-if ("serviceWorker" in navigator && location.protocol==="https:") { navigator.serviceWorker.register("sw.js"); (function(){  const VER="cuentas-papa-v73"; if(VER.indexOf("__")===0) return; const mira=()=>{ if(document.querySelector("dialog[open]")) return; fetch("sw.js?"+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{ const v=(t.match(/cuentas-[a-z]+-v\d+/)||[])[0]; if(v&&v!==VER&&sessionStorage.getItem("recargaVer")!==v){ sessionStorage.setItem("recargaVer",v); location.reload(); } }).catch(()=>{}); }; setTimeout(mira,1500); document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") mira(); }); })(); }
+if ("serviceWorker" in navigator && location.protocol==="https:") { navigator.serviceWorker.register("sw.js"); (function(){  const VER="cuentas-papa-v74"; if(VER.indexOf("__")===0) return; const mira=()=>{ if(document.querySelector("dialog[open]")) return; fetch("sw.js?"+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{ const v=(t.match(/cuentas-[a-z]+-v\d+/)||[])[0]; if(v&&v!==VER&&sessionStorage.getItem("recargaVer")!==v){ sessionStorage.setItem("recargaVer",v); location.reload(); } }).catch(()=>{}); }; setTimeout(mira,1500); document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") mira(); }); })(); }
 </script>
 <script>
 document.addEventListener("keydown",e=>{ if(e.key!=="Enter"||e.isComposing) return; const el=e.target, d=el&&el.closest&&el.closest("dialog"); if(!d) return;
@@ -1935,6 +1937,21 @@ if(BUZ()){ fK=fotoK(D); pintar(); sola(); }
 window.__syncPrueba={juntar,canon,sola,estado:()=>({ocB,otraB,espB,errB}),d:()=>D};
 })();
 
+</script>
+<script>
+function ojoTxt(){ const b=document.getElementById("bojo"); if(b) b.innerHTML=TAPADO?'👁️<span class="txt">Ver saldos</span>':'🙈<span class="txt">Tapar</span>'; }
+function tapar(){ TAPADO=true; ojoTxt(); if(vista==="mas"&&D.pinMovil) vista="panel"; pintar(); }
+function conPin(f){ if(!TAPADO) return f&&f(); if(!D.pinMovil){ TAPADO=false; ojoTxt(); pintar(); return f&&f(); } trasPin=f||null; cerrojoPin(); }
+function ojo(){ TAPADO?conPin():tapar(); }
+
+const cerrado=()=>TAPADO&&D.pinMovil;
+{ const e=editar; window.editar=editar=function(id){ const a=arguments,y=this; if(id&&cerrado()) return conPin(()=>e.apply(y,a)); return e.apply(y,a); }; }
+{ const i=ir; window.ir=ir=function(v){ if(v==="mas"&&cerrado()) return conPin(()=>i(v)); return i(v); }; }
+{ const b=abrir; window.abrir=abrir=function(){ const r=b.apply(this,arguments); if(cerrado()&&[...frm.querySelectorAll("input:not([type=date]):not([type=time]):not([type=checkbox]):not([type=radio]):not([type=hidden])")].some(x=>/^-?\d[\d.]*([.,]\d+)?$/.test(x.value)&&parseFloat(x.value.replace(",","."))!==0)){ dlg.close(); conPin(); } return r; }; }
+ojoTxt();
+(function(){ let u=Date.now(), h=0; const T=()=>window.__espera||5*60*1000; ["pointerdown","keydown","wheel"].forEach(e=>addEventListener(e,()=>{ u=Date.now(); },{passive:true,capture:true}));
+  const mira=()=>{ if(TAPADO||Date.now()-u<T()) return; if(dlg.open) return; tapar(); }; setInterval(mira,2000);
+  document.addEventListener("visibilitychange",()=>{ if(document.hidden) h=Date.now(); else if(h&&!TAPADO&&!dlg.open&&Date.now()-h>2*60*1000) tapar(); }); })();
 </script>
 </body>
 </html>
