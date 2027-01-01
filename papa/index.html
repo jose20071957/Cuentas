@@ -356,7 +356,7 @@ const varPct = (a,b) => b>0 ? `${a>=b?"+":""}${((a-b)/b*100).toLocaleString("es-
 function mesesDisponibles(){ const s=new Set([mesDe(hoyISO()),mesSel,...D.movs.map(m=>mesDe(m.fecha))]); let min=[...s].sort()[0]; const out=[]; let x=mesDe(hoyISO()); if(mesSel>x) x=mesSel; while(x>=min){ out.push(x); x=sumaMes(x,-1); } return out; }
 function aniosDisponibles(){ const s=new Set([new Date().getFullYear(),anioSel,...D.movs.map(m=>+m.fecha.slice(0,4))]); return [...s].sort((a,b)=>b-a); }
 
-function btnCartera(){ const P=D.patri; if(!P||!(P.cartera||[]).length) return ""; const v=carteraB5().reduce((s,a)=>s+a.titulos*a.precio,0); return `<button type="button" id="btCart" title="Precios del ${P.fechaPrecios?fmtF(P.fechaPrecios):"último día"}. Pulsa para ver el detalle" onclick="verCartera()">📈 Cartera <b style="color:var(--acento)">${eur(v)}</b></button>`; }
+function btnCartera(){ const P=D.patri; if(!P||!(P.cartera||[]).length) return ""; return `<button type="button" id="btCart" title="Pulsa para ver el detalle" onclick="verCartera()">📈 Cartera</button>`; }
 function verCartera(){ modo="patri"; abiertoB3["caja:cart"]=true; pintar(); setTimeout(()=>{ const h=[...document.querySelectorAll("h2")].find(x=>/Detalle de la cartera/.test(x.textContent)); if(h) scrollTo({top:h.getBoundingClientRect().top+scrollY-90}); },60); }
 function barraVista(){
   const nav = (modo==="patri"||modo==="saldos"||modo==="presu") ? "" : modo==="mes"
@@ -1858,7 +1858,7 @@ document.head.insertAdjacentHTML("beforeend",`<style>.p19{margin:0 auto}.p19-cab
 @media(max-width:699px){.segm:has(> button:nth-child(5)){display:flex;flex-wrap:wrap}.segm:has(> button:nth-child(5))>button{flex:1 1 30%;font-size:15px;padding:9px 6px}.p19-f>*:not(:first-child):not(.p19-m){font-size:13px}.p19-r{padding:1px 3px}}</style>`);
 cargar(); migrarB1(); editar=editarB1; pintar();
 let eraEstrecho=estrecho(); addEventListener("resize",()=>{ if(estrecho()!==eraEstrecho){ eraEstrecho=estrecho(); if(!dlg.open) pintar(); } });
-if ("serviceWorker" in navigator && location.protocol==="https:") { navigator.serviceWorker.register("sw.js"); (function(){  const VER="cuentas-papa-v79"; if(VER.indexOf("__")===0) return; const mira=()=>{ if(document.querySelector("dialog[open]")) return; fetch("sw.js?"+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{ const v=(t.match(/cuentas-[a-z]+-v\d+/)||[])[0]; if(v&&v!==VER&&sessionStorage.getItem("recargaVer")!==v){ sessionStorage.setItem("recargaVer",v); location.reload(); } }).catch(()=>{}); }; setTimeout(mira,1500); document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") mira(); }); })(); }
+if ("serviceWorker" in navigator && location.protocol==="https:") { navigator.serviceWorker.register("sw.js"); (function(){  const VER="cuentas-papa-v80"; if(VER.indexOf("__")===0) return; const mira=()=>{ if(document.querySelector("dialog[open]")) return; fetch("sw.js?"+Date.now(),{cache:"no-store"}).then(r=>r.text()).then(t=>{ const v=(t.match(/cuentas-[a-z]+-v\d+/)||[])[0]; if(v&&v!==VER&&sessionStorage.getItem("recargaVer")!==v){ sessionStorage.setItem("recargaVer",v); location.reload(); } }).catch(()=>{}); }; setTimeout(mira,1500); document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") mira(); }); })(); }
 </script>
 <script>
 document.addEventListener("keydown",e=>{ if(e.key!=="Enter"||e.isComposing) return; const el=e.target, d=el&&el.closest&&el.closest("dialog"); if(!d) return;
